@@ -1,0 +1,91 @@
+const API = "https://rulgcjkhdonlmffbozsi.supabase.co/functions/v1/app";
+const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.setHeaderColor?.("#0a1020"); tg?.setBackgroundColor?.("#0a1020");
+let D, tab = "inicio", sub = "Resumen", filtro = "Todos", periodo = "Turno actual", buscar = "", flujo = "Personal";
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// sin decimales cuando el monto es entero, como en el diseño
+const N = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: Math.round(n * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const S = (n) => (Number(n) < 0 ? "− " : "") + "S/ " + N(Math.abs(n || 0));
+const suma = (a, f) => a.reduce((t, x) => t + Number(f(x) || 0), 0);
+const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
+const dia = (f) => new Date(f + "T12:00:00Z");
+const iso = (d) => d.toISOString().slice(0, 10);
+const mas = (f, n) => iso(new Date(dia(f).getTime() + n * 864e5));
+const fecha = (f, o = { weekday: "short", day: "numeric" }) => dia(f).toLocaleDateString("es-PE", { ...o, timeZone: "UTC" }).replace(/[.,]/g, "");
+const corta = (f) => fecha(f, { day: "numeric", month: "short" });
+const hora = (t) => new Date(t).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+const titular = () => D.rol === "titular";
+const saldo = (c) => Number(D.cuentas.find((x) => x.codigo === c)?.saldo || 0);
+const PROPIAS = ["bbva", "bcp", "interbank", "yape", "efectivo"];
+const disponible = () => suma(PROPIAS, saldo);
+const delHogar = () => saldo("joselyn") + saldo("fondo");
+const APPS = { uber: "Uber", corporativo: "Corporativo", indriver: "InDriver" };
+const movs = (desde, hasta, f) => D.movimientos.filter((m) => m.turno >= desde && m.turno <= hasta && (!f || f(m)));
+const categoria = (m) => m.categoria || (m.grupo ? (["carro", "prestamo"].includes(m.grupo) ? "deuda" : m.grupo === "suscripcion" ? "personal" : "hogar")
+  : /glp|gasolina|aceite|llanta|lavado|cochera|mec[aá]nic|soat|peaje/i.test(m.concepto) ? "carro" : (m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c) && l.m < 0) ? "hogar" : "personal");
+const esGasto = (m) => m.tipo === "gasto";
+const costoCarro = (desde, hasta) => suma(movs(desde, hasta, (m) => esGasto(m) && categoria(m) === "carro"), (m) => m.salida);
+const ingresosCarro = (desde, hasta) => suma(movs(desde, hasta, (m) => ["servicio", "incentivo"].includes(m.tipo)), (m) => m.ganancia);
+const kmTrabajo = (desde, hasta) => suma(D.turnos.filter((t) => t.fecha >= desde && t.fecha <= hasta && t.km_fin != null), (t) => t.km_fin - t.km_inicio);
+const kmPersonal = (desde, hasta) => { const c = D.turnos.filter((t) => t.km_fin != null); return suma(c.slice(1).map((t, i) => (t.fecha >= desde && t.fecha <= hasta ? Math.max(0, t.km_inicio - c[i].km_fin) : 0)), (x) => x); };
+// Lo que falta que te llegue de cada servicio: corporativo pendiente, o la parte que sigue en tu saldo Uber (se asigna de lo más nuevo a lo más antiguo).
+function porCobrarDe(m) {
+  const debe = D.pendientes.find((p) => p.id === m.id)?.debe;
+  if (debe) return Number(debe);
+  let queda = Math.max(0, saldo("uber"));
+  for (const x of [...D.movimientos].filter((x) => x.tipo === "servicio").sort((a, b) => b.id - a.id)) {
+    const enUber = Math.min(queda, suma((x.lineas || []).filter((l) => l.c === "uber" && l.m > 0), (l) => l.m));
+    if (x.id === m.id) return enUber;
+    queda -= enUber;
+  }
+  return 0;
+}
+const lunes = () => { const d = dia(D.turno); return mas(D.turno, -((d.getUTCDay() + 6) % 7)); };
+const depositoUber = () => mas(lunes(), 7);
+const entregas = (desde) => suma(movs(desde, "9999", (m) => m.tipo === "transferencia" && (m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c) && l.m > 0) && !(m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c) && l.m < 0)), (m) => m.salida);
+const inicioMes = () => D.hoy.slice(0, 8) + "01";
+
+// obligaciones con su vencimiento
+function obligaciones() {
+  return D.fijos.map((f) => {
+    const falta = Math.max(0, Number(f.monto) - Number(f.pagado));
+    let vence = null;
+    if (f.frecuencia === "diario") vence = D.hoy;
+    else if (f.frecuencia === "mensual" && f.dia) { const [a, m] = D.hoy.split("-"); vence = `${a}-${m}-${String(Math.min(f.dia, new Date(Date.UTC(+a, +m, 0)).getUTCDate())).padStart(2, "0")}`; }
+    const dias = vence ? Math.round((dia(vence) - dia(D.hoy)) / 864e5) : null;
+    const [texto, color] = falta <= 0 ? ["Pagado", "v"] : dias === null ? ["Sin fecha", "a"] : dias < 0 ? ["Vencida", "r"] : dias === 0 ? ["Hoy", "n"] : dias <= 7 ? [`En ${dias} día${dias > 1 ? "s" : ""}`, "n"] : [corta(vence), "a"];
+    return { ...f, falta, vence, dias, texto, color };
+  });
+}
+const proximas = () => obligaciones().filter((f) => f.falta > 0 && f.dias !== null && f.dias <= 7 && f.frecuencia !== "unico").sort((a, b) => a.dias - b.dias);
+
+const ICONOS = {
+  home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 15l2 2 4-4"/>',
+  chart: '<path d="M6 19v-6M12 19V5M18 19v-9" stroke-width="4"/>', carro: '<path fill="currentColor" stroke="none" d="M5 11l2-5h10l2 5 2 1v6h-2v2h-3v-2H8v2H5v-2H3v-6zM7 11h10l-1.3-3.4H8.3zM7 13a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm10 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>',
+  bille: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M15 12.5h2"/>', candado: '<rect x="5" y="11" width="14" height="10" rx="3" fill="currentColor"/><path d="M8 11V7a4 4 0 018 0"/>',
+  campana: '<path fill="currentColor" d="M6 17v-6a6 6 0 0112 0v6l2 1H4zM10 21h4"/>', ruta: '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h5V5h5"/>',
+};
+const ico = (n, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
+function dona(partes, tam, grosor, dentro) {
+  const r = (tam - grosor) / 2, c = 2 * Math.PI * r, total = Math.max(1e-9, suma(partes, (p) => p[0]));
+  const lleno = partes.length === 1 && partes[0][2] ? partes[0][2] : total;
+  let a = 0;
+  const arcos = partes.map(([v, color]) => { const l = (v / lleno) * c; const h = `<circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${grosor}" stroke-dasharray="${Math.max(0, l - (partes.length > 1 ? 2 : 0))} ${c}" stroke-dashoffset="${-a}"/>`; a += l; return v > 0 ? h : ""; }).join("");
+  return `<div class="dona" style="width:${tam}px;height:${tam}px"><svg width="${tam}" height="${tam}" style="transform:rotate(-90deg)"><circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="#26324f" stroke-width="${grosor}"/>${arcos}</svg><div>${dentro}</div></div>`;
+}
+const via = (p, color = "var(--v)") => `<div class="via"><i style="width:${p}%;background:${color}"></i></div>`;
+function linea(vals, w, h, color, area) {
+  const max = Math.max(1, ...vals), min = Math.min(0, ...vals), px = (i) => 8 + (i * (w - 16)) / Math.max(1, vals.length - 1), py = (v) => h - 8 - ((v - min) / (max - min)) * (h - 16);
+  const p = vals.map((v, i) => `${px(i)},${py(v)}`).join(" ");
+  return `<svg width="100%" viewBox="0 0 ${w} ${h}">${area ? `<polygon points="${px(0)},${h} ${p} ${px(vals.length - 1)},${h}" fill="#173b45"/>` : ""}<polyline points="${p}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>${vals.map((v, i) => `<circle cx="${px(i)}" cy="${py(v)}" r="4" fill="${color}"/>`).join("")}</svg>`;
+}
+const vacio = (t) => `<p class="s" style="padding:10px 0">${t}</p>`;
+const aviso = (t, mal) => { const a = $("#aviso"); a.textContent = t; a.style.background = mal ? "var(--r)" : "var(--v)"; a.style.display = "block"; clearTimeout(a.t); a.t = setTimeout(() => (a.style.display = "none"), 2500); };
+async function llamar(accion, datos, idem) {
+  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData: tg?.initData, accion, datos, idem }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  if (j.movimientos) { D = j; pintar(); }
+  return j;
+}
+function ir(t, s) { tab = t; if (s) sub = s; pintar(); scrollTo(0, 0); }
