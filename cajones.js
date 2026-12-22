@@ -19,13 +19,13 @@ function dibujar() {
   }
   if (t === "avisos") return marco("Avisos", [...proximas().map((f) => `<div class="mov"><div class="medio"><b>${esc(f.nombre)}</b><div class="s">${f.texto}</div></div><b>${S(f.falta)}</b></div>`), ...D.pendientes.map((p) => `<div class="mov"><div class="medio"><b>Por cobrar · ${esc(p.concepto)}</b><div class="s">${fecha(p.turno)}</div></div><b class="n">${S(p.debe)}</b></div>`)].join("") || vacio("Todo al día ✓"), false);
   if (t === "historial") return marco("Historial pagado", movs("0", "9999", (m) => m.grupo).map(filaMov).join("") || vacio("Aún no hay pagos."), false);
-  if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["peaje", "Peaje (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
+  if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["peaje", "Peaje o parqueo (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
   let h = "";
-  const T = { servicio: "Nuevo servicio", gasto: "Nuevo gasto", cobro: "Cobrar", peaje: "Peaje (caja chica)", ingreso: "Ingreso", transferencia: "Transferir", entregar: "Entregar a Joselyn", saldo_inicial: "Saldo inicial", turno: "Kilometraje del turno", carro: "Datos del carro", metas: "Mis metas", obligacion: F.v.id ? "Editar obligación" : "Nueva obligación", pagar: "Pagar " + (D.fijos.find((x) => x.id === F.id)?.nombre || "") };
+  const T = { servicio: "Nuevo servicio", gasto: "Nuevo gasto", cobro: "Cobrar", peaje: "Peaje o parqueo (caja chica)", ingreso: "Ingreso", transferencia: "Transferir", entregar: "Entregar a Joselyn", saldo_inicial: "Saldo inicial", turno: "Kilometraje del turno", carro: "Datos del carro", metas: "Mis metas", obligacion: F.v.id ? "Editar obligación" : "Nueva obligación", pagar: "Pagar " + (D.fijos.find((x) => x.id === F.id)?.nombre || "") };
   if (t === "servicio") {
     const donde = F.v.app === "corporativo" ? [] : ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
     if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
-    h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje)") + campo("peaje", "Peaje (vacío si no hubo)") +
+    h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + campo("peaje", "Peaje (vacío si no hubo)") + campo("parqueo", "Parqueo / aeropuerto (vacío si no hubo)") +
       (donde.length ? chips("donde", "¿Dónde quedó el pago?", cuentasTodas().filter(([c]) => donde.includes(c))) : '<p class="s" style="margin-top:10px">Queda por cobrar.</p>') +
       (F.v.app === "uber" && F.v.donde !== "uber" ? campo("recibido", "Total que te pagó el pasajero") : "");
   } else if (t === "cobro") {
@@ -54,8 +54,8 @@ async function guardar() {
   let accion = "mover", d;
   if (t === "servicio") {
     const directo = v.app === "uber" && v.donde !== "uber";
-    d = { app: v.app, ganancia: num(v.ganancia), peaje: v.peaje ? num(v.peaje) : 0, donde: v.app === "corporativo" ? "por_cobrar" : v.donde, recibido: directo ? num(v.recibido) : null };
-    if (!(d.ganancia > 0) || Number.isNaN(d.peaje) || (directo && !(d.recibido > 0))) return aviso("Revisa los montos", true);
+    d = { app: v.app, ganancia: num(v.ganancia), peaje: v.peaje ? num(v.peaje) : 0, parqueo: v.parqueo ? num(v.parqueo) : 0, donde: v.app === "corporativo" ? "por_cobrar" : v.donde, recibido: directo ? num(v.recibido) : null };
+    if (!(d.ganancia > 0) || Number.isNaN(d.peaje) || Number.isNaN(d.parqueo) || (directo && !(d.recibido > 0))) return aviso("Revisa los montos", true);
     accion = "servicio";
   } else if (t === "turno") {
     d = { inicio: num(v.inicio), fin: opc(v.fin) }; accion = "km";

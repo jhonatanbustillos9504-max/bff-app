@@ -51,7 +51,7 @@ function filaMov(m) {
   let nombre = m.concepto, det = `${cuando}${cuentas ? " · " + cuentas : ""}`, monto = S(-m.salida), color = "r", estado = "registrado", cEst = "s", icono = esc(m.concepto[0].toUpperCase()), cIco = "r";
   if (m.tipo === "servicio") {
     const pend = porCobrarDe(m), enUber = pend > 0.05 && l.some((x) => x.c === "uber" && x.m > 0), debe = enUber ? 0 : pend;
-    det = `${codigo("SER")} · ${m.peaje ? "incluye peaje " + S(m.peaje.monto) : cuando}`; monto = S(Number(m.ganancia) + Number(m.peaje?.monto || 0)); icono = ico("carro", 22);
+    det = `${codigo("SER")} · ${m.peaje ? "incluye " + [["peaje", "peaje"], ["parqueo", "parqueo"]].filter(([k]) => Number(m.peaje[k])).map(([k, n]) => `${n} ${S(m.peaje[k])}`).join(" · ") : cuando}`; monto = S(Number(m.ganancia) + Number(m.peaje?.monto || 0)); icono = ico("carro", 22);
     [color, estado, cEst] = debe > 0 ? ["n", "por cobrar", "n"] : enUber ? ["n", "por depositar " + fecha(depositoUber()), "n"] : ["v", "cobrado", "s"]; cIco = color;
   } else if (m.tipo === "peaje") {
     det = `${codigo("PEA")} · caja chica`; icono = "P"; [estado, cEst] = m.peaje?.vuelto ? ["devuelto a la caja", "s"] : ["por volver", "n"];
