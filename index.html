@@ -4,10 +4,14 @@
 <title>Bustillos Family Finance</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<link href="estilo.css?v=5" rel="stylesheet">
+<script>
+// Los archivos se piden con la hora, así cada actualización se ve al volver a abrir.
+const t = Date.now();
+document.write(`<link href="estilo.css?t=${t}" rel="stylesheet">`);
+</script>
 </head><body>
 <div id="aviso"></div><main id="vista"><p class="s">Cargando…</p></main>
 <div id="pie"><div id="acciones"></div><nav id="nav"></nav></div>
 <div id="velo"><div id="cajon"></div></div>
-<script src="base.js?v=5"></script><script src="pantallas.js?v=5"></script><script src="cajones.js?v=5"></script>
+<script>["base", "pantallas", "cajones"].forEach((n) => document.write(`<script src="${n}.js?t=${t}"><\/script>`));</script>
 </body></html>
