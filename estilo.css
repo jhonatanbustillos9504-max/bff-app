@@ -40,3 +40,5 @@ nav button{background:none;border:0;border-top:3px solid transparent;border-radi
 label{display:block;color:var(--s);font-size:11px;margin:11px 0 5px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{width:auto;padding:8px 13px;font-size:12px}.chips button.on{background:var(--o);border-color:var(--o);color:#2a1e05}
 #aviso{position:fixed;top:10px;left:14px;right:14px;padding:12px;border-radius:13px;font-weight:800;display:none;z-index:4;text-align:center;color:#06281c}
+
+.g3 .n28{font-size:clamp(17px,5.4vw,23px);white-space:nowrap}

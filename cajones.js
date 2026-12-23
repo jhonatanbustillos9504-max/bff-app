@@ -44,16 +44,21 @@ function dibujar() {
   }
   if (t === "avisos") return marco("Avisos", [...proximas().map((f) => `<div class="mov"><div class="medio"><b>${esc(f.nombre)}</b><div class="s">${f.texto}</div></div><b>${S(f.falta)}</b></div>`), ...D.pendientes.map((p) => `<div class="mov"><div class="medio"><b>Por cobrar · ${esc(p.concepto)}</b><div class="s">${fecha(p.turno)}</div></div><b class="n">${S(p.debe)}</b></div>`)].join("") || vacio("Todo al día ✓"), false);
   if (t === "historial") return marco("Historial pagado", movs("0", "9999", (m) => m.grupo).map(filaMov).join("") || vacio("Aún no hay pagos."), false);
-  if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["peaje", "Peaje o parqueo (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
+  if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["incentivo", "Promoción / bono"], ["peaje", "Peaje o parqueo (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
   if (t === "excel") return marco("Descargar en Excel", `<div style="display:grid;gap:8px;margin-top:12px">${[["mes", "Este mes"], ["anterior", "Mes anterior"], ["anio", "Este año"], ["todo", "Todo"]].map(([k, n]) => `<button onclick="excel('${k}')">${n}</button>`).join("")}</div>`, false);
   let h = "";
-  const T = { servicio: "Nuevo servicio", gasto: "Nuevo gasto", cobro: "Cobrar", peaje: "Peaje o parqueo (caja chica)", ingreso: "Ingreso", transferencia: "Transferir", entregar: "Entregar a Joselyn", saldo_inicial: "Saldo inicial", turno: "Kilometraje del turno", carro: "Datos del carro", metas: "Mis metas", obligacion: F.v.id ? "Editar obligación" : "Nueva obligación", pagar: "Pagar " + (D.fijos.find((x) => x.id === F.id)?.nombre || "") };
+  const T = { servicio: "Nuevo servicio", gasto: "Nuevo gasto", cobro: "Cobrar", peaje: "Peaje o parqueo (caja chica)", ingreso: "Ingreso", transferencia: "Transferir", entregar: "Entregar a Joselyn", saldo_inicial: "Saldo inicial", incentivo: "Promoción / bono", turno: "Kilometraje del turno", carro: "Datos del carro", metas: "Mis metas", obligacion: F.v.id ? "Editar obligación" : "Nueva obligación", pagar: "Pagar " + (D.fijos.find((x) => x.id === F.id)?.nombre || "") };
   if (t === "servicio") {
     const donde = F.v.app === "corporativo" ? [] : ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
     if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
     h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + campo("peaje", "Peaje (vacío si no hubo)") + elegirPeaje("peaje", "¿Qué peaje es?") + campo("parqueo", "Parqueo / aeropuerto (vacío si no hubo)") + elegirPeaje("parqueo", "¿Qué parqueo es?") +
       (donde.length ? chips("donde", "¿Dónde quedó el pago?", cuentasTodas().filter(([c]) => donde.includes(c))) : '<p class="s" style="margin-top:10px">Queda por cobrar.</p>') +
       (F.v.app === "uber" && F.v.donde !== "uber" ? campo("recibido", "Total que te pagó el pasajero") : "");
+  } else if (t === "incentivo") {
+    const donde = ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
+    if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
+    h = chips("app", "¿De qué app?", Object.entries(APPS)) + campo("monto", "Monto del bono") + chips("donde", "¿Dónde quedó?", cuentasTodas().filter(([c]) => donde.includes(c))) +
+      '<p class="s" style="margin-top:10px">Es un ingreso extra: no cuenta para la meta de S/ 200. Si ya lo pusiste dentro de la ganancia de un viaje, no lo anotes aquí.</p>';
   } else if (t === "cobro") {
     h = D.pendientes.length ? chips("servicio", "¿Cuál te pagaron?", D.pendientes.map((p) => [p.id, `${fecha(p.turno)} · ${S(p.debe)}`])) + campo("monto", "Cuánto (vacío = todo)") + chips("destino", "¿A qué cuenta?", cuentasTodas().filter(([c]) => c !== "uber")) : vacio("No tienes nada por cobrar.");
     if (!D.pendientes.length) return marco(T[t], h, false);
@@ -105,6 +110,7 @@ async function guardar() {
     if (["gasto", "pagar", "transferencia", "entregar"].includes(t) && !v.origen) return aviso("Elige de qué cuenta sale", true);
     if (["ingreso", "transferencia", "saldo_inicial", "cobro"].includes(t) && !v.destino) return aviso("Elige a qué cuenta entra", true);
     if (t === "pagar") { accion = "pagar"; d = { fijo: F.id, monto, origen: v.origen }; }
+    else if (t === "incentivo") d = { tipo: t, monto, concepto: "Bono " + APPS[v.app], origen: null, destino: v.donde };
     else d = { tipo: t === "entregar" ? "transferencia" : t, monto, categoria: t === "gasto" ? v.categoria || null : null,
       concepto: v.concepto?.trim() || { cobro: "Cobro", peaje: "Peaje", transferencia: "Transferencia", entregar: "Entrega a Joselyn", saldo_inicial: "Saldo inicial" }[t],
       origen: t === "peaje" ? "bbva" : ["gasto", "transferencia", "entregar"].includes(t) ? v.origen : null,

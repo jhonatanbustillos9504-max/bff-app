@@ -20,11 +20,12 @@ const titular = () => D.rol === "titular";
 const saldo = (c) => Number(D.cuentas.find((x) => x.codigo === c)?.saldo || 0);
 const PROPIAS = ["bbva", "bcp", "interbank", "yape", "efectivo"];
 const disponible = () => suma(PROPIAS, saldo);
-const delHogar = () => saldo("joselyn") + saldo("fondo");
+const HOGAR = ["joselyn", "fondo", "sip"];
+const delHogar = () => suma(HOGAR, saldo);
 const APPS = { uber: "Uber", corporativo: "Corporativo", indriver: "InDriver" };
 const movs = (desde, hasta, f) => D.movimientos.filter((m) => m.turno >= desde && m.turno <= hasta && (!f || f(m)));
 const categoria = (m) => m.categoria || (m.grupo ? (["carro", "prestamo"].includes(m.grupo) ? "deuda" : m.grupo === "suscripcion" ? "personal" : "hogar")
-  : /glp|gasolina|aceite|llanta|lavado|cochera|mec[aá]nic|soat|peaje/i.test(m.concepto) ? "carro" : (m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c) && l.m < 0) ? "hogar" : "personal");
+  : /glp|gasolina|aceite|llanta|lavado|cochera|mec[aá]nic|soat|peaje/i.test(m.concepto) ? "carro" : (m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m < 0) ? "hogar" : "personal");
 const esGasto = (m) => m.tipo === "gasto";
 const costoCarro = (desde, hasta) => suma(movs(desde, hasta, (m) => esGasto(m) && categoria(m) === "carro"), (m) => m.salida);
 const ingresosCarro = (desde, hasta) => suma(movs(desde, hasta, (m) => ["servicio", "incentivo"].includes(m.tipo)), (m) => m.ganancia);
@@ -35,7 +36,7 @@ function porCobrarDe(m) {
   const debe = D.pendientes.find((p) => p.id === m.id)?.debe;
   if (debe) return Number(debe);
   let queda = Math.max(0, saldo("uber"));
-  for (const x of [...D.movimientos].filter((x) => x.tipo === "servicio").sort((a, b) => b.id - a.id)) {
+  for (const x of [...D.movimientos].filter((x) => ["servicio", "incentivo"].includes(x.tipo)).sort((a, b) => b.id - a.id)) {
     const enUber = Math.min(queda, suma((x.lineas || []).filter((l) => l.c === "uber" && l.m > 0), (l) => l.m));
     if (x.id === m.id) return enUber;
     queda -= enUber;
@@ -44,7 +45,7 @@ function porCobrarDe(m) {
 }
 const lunes = () => { const d = dia(D.turno); return mas(D.turno, -((d.getUTCDay() + 6) % 7)); };
 const depositoUber = () => mas(lunes(), 7);
-const entregas = (desde) => suma(movs(desde, "9999", (m) => m.tipo === "transferencia" && (m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c) && l.m > 0) && !(m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c) && l.m < 0)), (m) => m.salida);
+const entregas = (desde) => suma(movs(desde, "9999", (m) => m.tipo === "transferencia" && (m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m > 0) && !(m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m < 0)), (m) => m.salida);
 const inicioMes = () => D.hoy.slice(0, 8) + "01";
 
 // obligaciones con su vencimiento

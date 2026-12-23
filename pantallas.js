@@ -1,11 +1,12 @@
 // ---------- INICIO ----------
 function tarjetaFondo() {
-  const ini = suma(movs("0", "9999", (m) => m.tipo === "saldo_inicial" && (m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c))), (m) => suma(m.lineas, (l) => l.m));
-  const gastado = suma(movs(inicioMes(), "9999", (m) => esGasto(m) && (m.lineas || []).some((l) => ["joselyn", "fondo"].includes(l.c))), (m) => m.salida);
+  const ini = suma(movs("0", "9999", (m) => m.tipo === "saldo_inicial" && (m.lineas || []).some((l) => HOGAR.includes(l.c))), (m) => suma(m.lineas, (l) => l.m));
+  const gastado = suma(movs(inicioMes(), "9999", (m) => esGasto(m) && (m.lineas || []).some((l) => HOGAR.includes(l.c))), (m) => m.salida);
   const semana = entregas(lunes()), meta = Number(D.config.meta_semanal || 1000);
   return `<div class="card alto lila"><div class="tit"><span class="punto" style="background:var(--m);width:14px;height:14px"></span>Joselyn · Fondo del hogar</div>
   <div style="margin:8px 0"><span class="n34 m">${S(delHogar())}</span> <b class="s">disponibles</b></div>
   <div class="g3"><div><div class="s">Inicial</div><b class="n15">${S(ini)}</b></div><div><div class="s">Entregado (mes)</div><b class="n15">${S(entregas(inicioMes()))}</b></div><div><div class="s">Gastado (mes)</div><b class="n15 r">${S(gastado)}</b></div></div>
+  <div class="fila" style="margin-top:9px"><span class="s">De eso, en SIP</span><b class="x">${S(saldo("sip"))}</b></div>
   <div class="fila" style="margin-top:9px"><span class="s">Meta semanal</span><b class="m x">${S(semana)} / ${N(meta)}</b></div>${via(pct(semana, meta), "var(--m)")}
   <div class="g3" style="margin-top:10px"><button class="lil" onclick="abrir('entregar')">+ Entregar</button><button onclick="abrir('gasto',{origen:'joselyn',categoria:'hogar'})">− Gasto</button><button onclick="filtro='Casa';periodo='Todo';ir('movimientos')">Detalle</button></div></div>`;
 }
@@ -47,7 +48,7 @@ function inicio() {
 }
 
 // ---------- MOVIMIENTOS ----------
-const esCasa = (m) => (m.lineas || []).some((l) => ["joselyn", "fondo", "ahorro_comun"].includes(l.c)) || ["casa", "colegio"].includes(m.grupo) || m.autor === "pareja" || (!titular() && m.categoria === "hogar");
+const esCasa = (m) => (m.lineas || []).some((l) => [...HOGAR, "ahorro_comun"].includes(l.c)) || ["casa", "colegio"].includes(m.grupo) || m.autor === "pareja" || (!titular() && m.categoria === "hogar");
 function filaMov(m) {
   const l = m.lineas || [], cuentas = l.map((x) => x.n).join(" → "), codigo = (p) => `${p}-${String(m.id).padStart(6, "0")}`, cuando = `${fecha(m.turno)} · ${hora(m.creado)}`;
   let nombre = m.concepto || m.tipo.replace("_", " "), det = `${cuando}${cuentas ? " · " + cuentas : ""}`, monto = S(-m.salida), color = "r", estado = "registrado", cEst = "s", icono = esc(nombre[0].toUpperCase()), cIco = "r";
@@ -58,7 +59,7 @@ function filaMov(m) {
   } else if (m.tipo === "peaje") {
     det = `${codigo("PEA")} · caja chica`; icono = "P"; [estado, cEst] = m.peaje?.vuelto ? ["devuelto a la caja", "s"] : ["por volver", "n"];
   } else if (m.tipo === "transferencia") {
-    const entrega = l.some((x) => ["joselyn", "fondo"].includes(x.c) && x.m > 0);
+    const entrega = l.some((x) => HOGAR.includes(x.c) && x.m > 0);
     nombre = entrega ? "Entrega a Joselyn" : "Transferencia"; monto = S(m.salida || suma(l.filter((x) => x.m > 0), (x) => x.m)); color = entrega ? "m" : "a"; estado = "transferencia interna"; icono = "⇄"; cIco = color;
   } else if (["cobro", "ingreso", "incentivo", "saldo_inicial"].includes(m.tipo)) {
     monto = S(suma(l.filter((x) => x.m > 0), (x) => x.m)); color = "v"; cIco = "v"; estado = m.tipo === "cobro" ? "cobrado" : "registrado";
@@ -67,7 +68,7 @@ function filaMov(m) {
 }
 function listaMovs() {
   const desde = periodo === "Turno actual" ? D.turno : periodo === "Semana" ? lunes() : "0";
-  const pasa = { Todos: () => true, Servicios: (m) => m.tipo === "servicio", Gastos: (m) => ["gasto", "peaje"].includes(m.tipo), Cobros: (m) => m.tipo === "cobro", Casa: esCasa }[filtro];
+  const pasa = { Todos: () => true, Servicios: (m) => ["servicio", "incentivo"].includes(m.tipo), Gastos: (m) => ["gasto", "peaje"].includes(m.tipo), Cobros: (m) => m.tipo === "cobro", Casa: esCasa }[filtro];
   const q = buscar.toLowerCase();
   const lista = movs(desde, "9999", (m) => pasa(m) && (!q || `${m.concepto} ${APPS[m.app] || ""} ${fecha(m.turno)} ${(m.lineas || []).map((l) => l.n).join(" ")} ${porCobrarDe(m) ? "por cobrar" : ""}`.toLowerCase().includes(q)));
   const bloque = (t, s, l) => (l.length ? `<div class="fila" style="margin:4px 4px 8px"><b class="tit">${t}</b><span class="s">${s}</span></div><div class="card" style="padding:4px 14px">${l.map(filaMov).join("")}</div>` : "");
@@ -123,8 +124,8 @@ function infResumen() {
   const ing = ingresosCarro(desde, D.turno), glp = suma(movs(desde, D.turno, (m) => esGasto(m) && /glp|gasolina/i.test(m.concepto)), (m) => m.salida), km = kmTrabajo(desde, D.turno);
   // solo el carro: servicios y cobros que entraron, menos gastos del carro y peajes. Nada de casa ni cuotas
   const flu = suma(movs(desde, "9999", (m) => ["servicio", "cobro", "peaje"].includes(m.tipo) || (esGasto(m) && categoria(m) === "carro")), (m) => suma((m.lineas || []).filter((l) => PROPIAS.includes(l.c)), (l) => l.m));
-  const vals = dias.map((f) => ingresosCarro(f, f)), max = Math.max(200, ...vals);
-  const apps = Object.entries(APPS).map(([k, n], i) => [n, suma(movs(desde, D.turno, (m) => m.app === k), (m) => m.ganancia), ["var(--a)", "var(--v)", "var(--o)"][i]]);
+  const vals = dias.map((f) => suma(movs(f, f, (m) => m.tipo === "servicio"), (m) => m.ganancia)), max = Math.max(200, ...vals);
+  const apps = Object.entries(APPS).map(([k, n], i) => [n, suma(movs(desde, D.turno, (m) => m.app === k || (m.tipo === "incentivo" && m.concepto === "Bono " + n)), (m) => m.ganancia), ["var(--a)", "var(--v)", "var(--o)"][i]]);
   const tApps = suma(apps, (a) => a[1]);
   const sv = movs(desde, D.turno, (m) => m.tipo === "servicio"), bruto = suma(sv, (m) => Number(m.ganancia) + Number(m.peaje?.monto || 0)), por = suma(sv, porCobrarDe);
   const meta = Number(D.config.meta_semanal || 1000), sem = entregas(lunes()), venc = obligaciones().find((f) => f.color === "r");
@@ -162,7 +163,7 @@ function infGastos() {
 function infDinero() {
   const pers = disponible(), fondo = delHogar(), aho = saldo("ahorro_comun"), total = pers + fondo + aho;
   const colores = { bbva: "#1d4e9e", yape: "#6b2d8f", interbank: "#14714c", efectivo: "#47546f", bcp: "#9a4a12" };
-  const propio = flujo === "Personal" ? PROPIAS : [...PROPIAS, "joselyn", "fondo", "ahorro_comun"];
+  const propio = flujo === "Personal" ? PROPIAS : [...PROPIAS, ...HOGAR, "ahorro_comun"];
   const efecto = (f) => suma(movs(inicioMes(), "9999", f), (m) => suma((m.lineas || []).filter((l) => propio.includes(l.c)), (l) => l.m));
   const hoy = suma(propio, saldo), pag = efecto((m) => ["gasto", "peaje"].includes(m.tipo)), tra = efecto((m) => m.tipo === "transferencia"), entro = efecto((m) => !["gasto", "peaje", "transferencia", "saldo_inicial"].includes(m.tipo));
   const ini = hoy - pag - tra - entro;
