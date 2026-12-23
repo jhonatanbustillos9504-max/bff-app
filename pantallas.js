@@ -28,15 +28,17 @@ function inicio() {
   const bruto = suma(sv, (m) => Number(m.ganancia) + Number(m.peaje?.monto || 0));
   const porCob = suma(sv, porCobrarDe);
   const cob = Math.max(0, bruto - porCob), meta = 200;
-  return `<div class="card alto oro fila"><div><div class="s" style="font-size:12px">Meta del turno · ${fecha(t)}</div><div style="margin:8px 0"><span class="n34">${S(D.meta)}</span> <b class="s">/ S/ ${meta}</b></div>
+  const rojos = D.cuentas.filter((c) => Number(c.saldo) < 0).map((c) => `${c.nombre} ${S(c.saldo)}`);
+  if (D.caja < 0) rojos.push(`Caja chica ${S(D.caja)}`);
+  return `${rojos.length ? `<div class="card rojo"><b class="r">● Saldo en negativo</b><div class="s">${rojos.map(esc).join(" · ")}</div></div>` : ""}<div class="card alto oro fila"><div><div class="s" style="font-size:12px">Meta del turno · ${fecha(t)}</div><div style="margin:8px 0"><span class="n34">${S(D.meta)}</span> <b class="s">/ S/ ${meta}</b></div>
     <span class="chip c-oro">${D.meta >= meta ? "¡Cumplida!" : "Faltan " + S(meta - D.meta)}</span> <span class="s" style="margin-left:14px">solo tus servicios</span></div>
     ${dona([[Math.min(D.meta, meta), "var(--o)", meta]], 84, 10, `<span class="n18">${pct(D.meta, meta)}%</span>`)}</div>
-  <div class="g2"><div class="card" onclick="ir('informes','Dinero')"><div class="fila"><span class="tit"><span class="v">${ico("bille")}</span><span class="s">Disponible</span></span>›</div><div class="n28 v">${S(disponible())}</div><div class="s">Incluye caja chica ${S(D.caja)}</div></div>
+  <div class="g2"><div class="card" onclick="ir('informes','Dinero')"><div class="fila"><span class="tit"><span class="v">${ico("bille")}</span><span class="s">Disponible</span></span>›</div><div class="n28 ${disponible() < 0 ? "r" : "v"}">${S(disponible())}</div><div class="s">Incluye caja chica ${S(D.caja)}</div></div>
     <div class="card" onclick="abrir('metas')"><div class="fila"><span class="tit"><span class="o">${ico("candado")}</span><span class="s">Ahorro</span></span>›</div><div class="n28 o">${S(saldo("ahorro_comun"))}</div><div class="s">Separado para tus metas</div></div></div>
   <div class="card alto"><div class="tit">${ico("carro", 24)} CARRO · turno ${reg?.cerrado ? "cerrado" : "abierto"}</div>
-    <div class="g3 centro" style="margin-top:10px"><div><div class="s">Ingresos</div><div class="n28">${S(ing)}</div></div><div><div class="s">Costos</div><div class="n28 r">${S(cos)}</div></div><div><div class="s">Utilidad</div><div class="n28 v">${S(ing - cos)}</div></div></div>
+    <div class="g3 centro" style="margin-top:10px"><div><div class="s">Ingresos</div><div class="n28">${S(ing)}</div></div><div><div class="s">Costos</div><div class="n28 r">${S(cos)}</div></div><div><div class="s">Utilidad</div><div class="n28 ${ing < cos ? "r" : "v"}">${S(ing - cos)}</div></div></div>
     <div class="via"><i style="width:${pct(ing - cos, ing)}%;background:var(--v)"></i><i style="width:${ing ? pct(cos, ing) : 0}%;background:var(--r)"></i></div>
-    <div class="fila x"><b class="v">${ing ? pct(ing - cos, ing) + "% queda como utilidad" : "Aún sin ingresos"}</b><span class="r">${ing ? pct(cos, ing) + "% costos" : ""}</span></div>
+    <div class="fila x"><b class="${cos > ing ? "r" : "v"}">${ing ? (cos > ing ? pctReal(ing - cos, ing) + "%: los costos superan lo ganado" : pctReal(ing - cos, ing) + "% queda como utilidad") : cos ? "Solo costos, sin ingresos" : "Aún sin ingresos"}</b><span class="r">${ing ? pctReal(cos, ing) + "% costos" : ""}</span></div>
     <div class="fila" style="margin:9px 0"><span class="tit"><span class="a">${ico("ruta", 18)}</span>${km ? `${N(km)} km · S/ ${(ing / km).toFixed(2)}/km` : "Falta el kilometraje"}</span><span class="chip c-caja">Caja libre ${S(D.caja)} de 30</span></div>
     <button onclick="abrir('turno')">${reg?.km_inicio != null && !reg.cerrado ? "Cerrar turno" : reg?.cerrado ? "Corregir kilometraje" : "Abrir turno"}</button></div>
   <div class="card alto"><div class="fila"><b class="tit">Cobranza del turno</b><b class="v x">${pct(cob, bruto)}% cobrado</b></div>${via(pct(cob, bruto))}
@@ -45,10 +47,10 @@ function inicio() {
 }
 
 // ---------- MOVIMIENTOS ----------
-const esCasa = (m) => (m.lineas || []).some((l) => ["joselyn", "fondo", "ahorro_comun"].includes(l.c)) || ["casa", "colegio"].includes(m.grupo) || m.autor === "pareja";
+const esCasa = (m) => (m.lineas || []).some((l) => ["joselyn", "fondo", "ahorro_comun"].includes(l.c)) || ["casa", "colegio"].includes(m.grupo) || m.autor === "pareja" || (!titular() && m.categoria === "hogar");
 function filaMov(m) {
   const l = m.lineas || [], cuentas = l.map((x) => x.n).join(" → "), codigo = (p) => `${p}-${String(m.id).padStart(6, "0")}`, cuando = `${fecha(m.turno)} · ${hora(m.creado)}`;
-  let nombre = m.concepto, det = `${cuando}${cuentas ? " · " + cuentas : ""}`, monto = S(-m.salida), color = "r", estado = "registrado", cEst = "s", icono = esc(m.concepto[0].toUpperCase()), cIco = "r";
+  let nombre = m.concepto || m.tipo.replace("_", " "), det = `${cuando}${cuentas ? " · " + cuentas : ""}`, monto = S(-m.salida), color = "r", estado = "registrado", cEst = "s", icono = esc(nombre[0].toUpperCase()), cIco = "r";
   if (m.tipo === "servicio") {
     const pend = porCobrarDe(m), enUber = pend > 0.05 && l.some((x) => x.c === "uber" && x.m > 0), debe = enUber ? 0 : pend;
     det = `${codigo("SER")} · ${m.peaje ? "incluye " + [["peaje", "peaje"], ["parqueo", "parqueo"]].filter(([k]) => Number(m.peaje[k])).map(([k, n]) => `${n} ${S(m.peaje[k])}`).join(" · ") : cuando}`; monto = S(Number(m.ganancia) + Number(m.peaje?.monto || 0)); icono = ico("carro", 22);
@@ -79,7 +81,7 @@ function movimientos() {
   return `<input placeholder="Buscar: fecha, cuenta, app o estado" value="${esc(buscar)}" oninput="buscar=this.value;$('#lista').innerHTML=listaMovs()" style="border-radius:20px;margin-bottom:10px;font-size:13px">
   <div class="filtros">${["Todos", "Servicios", "Gastos", "Cobros", "Casa"].map((f) => `<button class="${f === filtro ? "on" : ""}" onclick="filtro='${f}';pintar()">${f}</button>`).join("")}<button onclick="abrir('mas')">Más ▾</button></div>
   ${titular() ? `<div class="card alto"><div style="display:flex;gap:18px;align-items:center">${dona([[cob, "var(--v)"], [por, "var(--n)"]], 104, 11, `<span class="n18">${N(gen)}</span><small>generado</small>`)}
-    <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px"><div><div class="s">Cobrado</div><b class="n18 v">${S(cob)}</b></div><div><div class="s">Por cobrar</div><b class="n18 n">${S(por)}</b></div><div><div class="s">Costos</div><b class="n18 r">${S(cos)}</b></div><div><div class="s">Utilidad</div><b class="n18 v">${S(gen - cos)}</b></div></div></div><div class="s x" style="margin-top:6px">Generado sin contar peaje devuelto</div></div>
+    <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px"><div><div class="s">Cobrado</div><b class="n18 v">${S(cob)}</b></div><div><div class="s">Por cobrar</div><b class="n18 n">${S(por)}</b></div><div><div class="s">Costos</div><b class="n18 r">${S(cos)}</b></div><div><div class="s">Utilidad</div><b class="n18 ${gen < cos ? "r" : "v"}">${S(gen - cos)}</b></div></div></div><div class="s x" style="margin-top:6px">Generado sin contar peaje devuelto</div></div>
   ${debe > 0 ? `<div class="card fila" style="background:#2b2320;border-color:#7a5a2e" onclick="abrir('cobro')"><b class="n">● Te deben ${S(debe)}</b><b class="n x">Ver ›</b></div>` : ""}` : ""}
   <div id="lista">${listaMovs()}</div>`;
 }
@@ -92,11 +94,14 @@ function pagos() {
   const marca = (f) => { const o = obl.find((x) => x.vence === f && x.falta > 0 && x.frecuencia !== "diario"); return f === D.hoy ? "border:2px solid var(--o);font-weight:800" : o ? `background:var(--${o.dias < 0 ? "r" : "n"});color:#111;font-weight:800` : ""; };
   const capital = obl.filter((f) => Number(f.capital) > 0);
   const tarjeta = (f) => `<div class="card ${f.color === "r" ? "rojo" : ""}"><div class="fila"><span class="tit"><span class="punto" style="background:var(--${f.color})"></span>${esc(f.nombre)}</span><b class="n18">${S(f.falta || f.monto)}</b></div>
-    <div class="fila" style="margin-top:5px"><span class="s">${f.cuotas_total ? `Cuota ${Number(f.cuotas_pagadas || 0) + 1} de ${f.cuotas_total}` : { diario: "Cada día", mensual: "Mensual", unico: "Deuda pendiente" }[f.frecuencia]}${f.vence && f.frecuencia !== "diario" ? " · vence " + fecha(f.vence) : ""}</span><span class="chip c-${f.color === "r" ? "rojo" : f.color === "n" ? "nar" : f.color === "v" ? "v" : "azul"}">${f.color === "r" ? -f.dias + " días de atraso" : f.pagado > 0 && f.falta > 0 ? "Parcial" : f.texto}</span></div>
+    <div class="fila" style="margin-top:5px"><span class="s">${f.cuotas_total ? `Cuota ${Number(f.cuotas_pagadas || 0) + 1} de ${f.cuotas_total}` : { diario: "Cada día", mensual: "Mensual", unico: "Deuda pendiente" }[f.frecuencia]}${f.vence && f.frecuencia !== "diario" ? " · vence " + fecha(f.vence) : ""}</span><span class="chip c-${f.color === "r" ? "rojo" : f.color === "n" ? "nar" : f.color === "v" ? "v" : "azul"}">${Number(f.vencido) > 0 ? "Vencido " + S(f.vencido) : f.pagado > 0 && f.falta > 0 ? "Parcial" : f.texto}</span></div>
     ${via(f.cuotas_total ? pct(f.cuotas_pagadas, f.cuotas_total) : pct(f.pagado, f.monto))}<div class="s x">${f.cuotas_total ? `${f.cuotas_pagadas || 0} de ${f.cuotas_total} cuotas pagadas` : f.pagado > 0 ? `${S(f.pagado)} de ${S(f.monto)} abonado` : "Sin abonos"}</div>
-    <div class="g2" style="margin:9px 0 0"><button class="p" onclick="abrir('pagar',{id:${f.id},monto:${f.falta || f.monto}})">Pagar todo</button><button onclick="abrir('pagar',{id:${f.id}})">Pago parcial</button></div>
-    ${titular() || ["casa", "colegio"].includes(f.grupo) ? `<div class="s" style="text-align:right;margin-top:8px" onclick="abrir('obligacion',{id:${f.id}})">Editar ›</div>` : ""}</div>`;
-  return `<div class="card alto oro fila"><div><div class="s">Vencido + próximos 7 días</div><div class="n34">${S(total)}</div><div class="v x" style="margin-top:6px"><b>Disponible ${S(disp)}</b></div><div class="n15 ${total > disp ? "r" : "v"}" style="margin-top:4px">${total > disp ? "Faltan " + S(total - disp) : "Alcanza ✓"}</div></div>
+    ${f.falta > 0 ? `<div class="g2" style="margin:9px 0 0"><button class="p" onclick="abrir('pagar',{id:${f.id},monto:${f.falta}})">Pagar todo</button><button onclick="abrir('pagar',{id:${f.id}})">Pago parcial</button></div>` : ""}
+    ${titular() || ["casa", "colegio", "carro", "prestamo"].includes(f.grupo) ? `<div class="s" style="text-align:right;margin-top:8px" onclick="abrir('obligacion',{id:${f.id}})">Editar ›</div>` : ""}</div>`;
+  const sinDato = obl.filter((f) => f.deuda_total === null).map((f) => f.nombre);
+  const resumen = `<div class="card"><div class="g3">${[["Deuda total conocida", suma(obl, (f) => f.deuda_total || 0), "m"], ["Cuotas pendientes", suma(obl, (f) => f.pendiente_periodo || 0), "n"], ["Obligaciones vencidas", suma(obl, (f) => f.vencido || 0), "r"]]
+    .map(([n, x, c]) => `<div><div class="s">${n}</div><b class="n15 ${c}">${S(x)}</b></div>`).join("")}</div>${sinDato.length ? `<div class="s x" style="margin-top:8px">La deuda total no incluye: ${esc(sinDato.join(", "))}. Anota en «Editar» las cuotas o el capital que falta.</div>` : ""}</div>`;
+  return resumen + `<div class="card alto oro fila"><div><div class="s">Vencido + próximos 7 días</div><div class="n34">${S(total)}</div><div class="${disp < 0 ? "r" : "v"} x" style="margin-top:6px"><b>Disponible ${S(disp)}</b></div><div class="n15 ${total > disp ? "r" : "v"}" style="margin-top:4px">${total > disp ? "Faltan " + S(total - disp) : "Alcanza ✓"}</div></div>
     <div class="centro">${dona([[Math.min(disp, total), "var(--v)", total || 1]], 84, 10, `<span class="n15">${total ? pct(disp, total) : 100}%</span><small>cubierto</small>`)}<div class="s x">no está reservado</div></div></div>
   <div class="card"><div class="fila"><b class="tit">Calendario</b><span class="s">${corta(semana[0])} – ${corta(semana[13])}</span></div><div class="cal">${["L", "M", "M", "J", "V", "S", "D"].map((d) => `<div class="s">${d}</div>`).join("")}${semana.map((f) => `<div><span style="${marca(f)}">${+f.slice(8)}</span></div>`).join("")}</div></div>
   ${obl.sort((a, b) => (a.falta <= 0) - (b.falta <= 0) || (a.dias ?? 99) - (b.dias ?? 99)).map(tarjeta).join("")}
@@ -116,7 +121,8 @@ function infResumen() {
   const ut = dias.map((f) => ingresosCarro(f, f) - costoCarro(f, f)), total = suma(ut, (x) => x);
   const antes = ingresosCarro(mas(desde, -7), mas(desde, -1)) - costoCarro(mas(desde, -7), mas(desde, -1));
   const ing = ingresosCarro(desde, D.turno), glp = suma(movs(desde, D.turno, (m) => esGasto(m) && /glp|gasolina/i.test(m.concepto)), (m) => m.salida), km = kmTrabajo(desde, D.turno);
-  const flu = suma(movs(desde, "9999", (m) => ["servicio", "cobro", "gasto", "peaje", "ingreso"].includes(m.tipo)), (m) => suma((m.lineas || []).filter((l) => PROPIAS.includes(l.c)), (l) => l.m));
+  // solo el carro: servicios y cobros que entraron, menos gastos del carro y peajes. Nada de casa ni cuotas
+  const flu = suma(movs(desde, "9999", (m) => ["servicio", "cobro", "peaje"].includes(m.tipo) || (esGasto(m) && categoria(m) === "carro")), (m) => suma((m.lineas || []).filter((l) => PROPIAS.includes(l.c)), (l) => l.m));
   const vals = dias.map((f) => ingresosCarro(f, f)), max = Math.max(200, ...vals);
   const apps = Object.entries(APPS).map(([k, n], i) => [n, suma(movs(desde, D.turno, (m) => m.app === k), (m) => m.ganancia), ["var(--a)", "var(--v)", "var(--o)"][i]]);
   const tApps = suma(apps, (a) => a[1]);
@@ -124,12 +130,12 @@ function infResumen() {
   const meta = Number(D.config.meta_semanal || 1000), sem = entregas(lunes()), venc = obligaciones().find((f) => f.color === "r");
   return `<div class="card" style="background:linear-gradient(#17524a,#14213f)"><div class="fila"><div><div style="color:#bfe9da">Utilidad del carro</div><div class="n34">${S(total)}</div>${antes > 0 ? `<span class="chip c-v">${total >= antes ? "↑" : "↓"} ${Math.abs(Math.round((total / antes - 1) * 100))}% vs semana anterior</span>` : `<span class="s">Últimos 7 turnos</span>`}</div><div style="width:120px">${linea(ut, 120, 60, "var(--v)")}</div></div>
     <div class="g3 centro" style="margin-top:12px"><div><b class="n15">${S(ing)}</b><div class="s">ingresos</div></div><div><b class="n15">${S(glp)}</b><div class="s">GLP</div></div><div><b class="n15">${km ? "S/ " + (ing / km).toFixed(2) : "—"}</b><div class="s">por km</div></div></div></div>
-  <div class="card fila"><div><b>Flujo operativo neto cobrado</b><div class="s">Cobros menos pagos · 7 turnos</div></div><b class="n18 a">${S(flu)}</b></div>
+  <div class="card fila"><div><b>Flujo del carro cobrado</b><div class="s">Cobrado menos costos del carro · 7 turnos</div></div><b class="n18 ${flu < 0 ? "r" : "a"}">${S(flu)}</b></div>
   <div class="card"><div class="fila"><b class="tit">Servicios vs meta diaria</b><span class="o x">meta S/ 200</span></div><div style="position:relative"><div style="position:absolute;left:0;right:0;bottom:${18 + (200 / max) * 95}px;border-top:1px dashed var(--o)"></div><div class="barras" style="height:140px">${dias.map((f, i) => `<div>${vals[i] ? `<b>${N(vals[i])}</b><span class="col" style="height:${(vals[i] / max) * 95}px;background:var(--${vals[i] >= 200 ? "v" : "a"})"></span>` : "<span>libre</span>"}<span>${fecha(f, { weekday: "narrow" }).toUpperCase()}</span></div>`).join("")}</div></div></div>
   <div class="card"><b class="tit">De dónde viene</b><div style="display:flex;gap:18px;align-items:center;margin-top:10px">${dona(apps.map((a) => [a[1], a[2]]), 94, 11, `<span class="n15">${N(tApps)}</span>`)}<div style="flex:1">${apps.map((a) => `<div class="fila" style="margin:5px 0"><span><span class="punto" style="background:${a[2]}"></span> ${a[0]}</span><b>${S(a[1])} <span class="s">${pct(a[1], tApps)}%</span></b></div>`).join("")}</div></div></div>
   <div class="g2"><div class="card centro"><b>Cobrado</b><div style="display:flex;justify-content:center;margin:8px 0">${dona([[bruto - por, "var(--v)", bruto || 1]], 80, 9, `<span class="n15">${pct(bruto - por, bruto)}%</span>`)}</div><div class="s">faltan ${S(por)}</div></div>
     <div class="card centro"><b>Joselyn</b><div style="display:flex;justify-content:center;margin:8px 0">${dona([[Math.min(sem, meta), "var(--m)", meta]], 80, 9, `<span class="n15">${pct(sem, meta)}%</span>`)}</div><div class="s">${S(sem)} de ${N(meta)}</div></div></div>
-  ${venc ? `<div class="card fila rojo" style="background:#2a1c2c"><div><b><span class="r">●</span> ${esc(venc.nombre)} vencida</b><div class="s">${S(venc.falta)} · ${-venc.dias} días de atraso</div></div><button style="width:auto;padding:8px 18px;background:var(--r);border:0;color:#2a0b0b" onclick="ir('pagos')">Ver</button></div>` : ""}
+  ${venc ? `<div class="card fila rojo" style="background:#2a1c2c"><div><b><span class="r">●</span> ${esc(venc.nombre)} vencida</b><div class="s">Vencido ${S(venc.vencido)}</div></div><button style="width:auto;padding:8px 18px;background:var(--r);border:0;color:#2a0b0b" onclick="ir('pagos')">Ver</button></div>` : ""}
   <button onclick="excel()">Descargar en Excel</button>`;
 }
 const CATS = [["hogar", "Hogar", "var(--v)"], ["carro", "Carro", "var(--a)"], ["personal", "Personal", "var(--o)"], ["intereses", "Intereses", "var(--r)"]];
@@ -156,12 +162,12 @@ function infGastos() {
 function infDinero() {
   const pers = disponible(), fondo = delHogar(), aho = saldo("ahorro_comun"), total = pers + fondo + aho;
   const colores = { bbva: "#1d4e9e", yape: "#6b2d8f", interbank: "#14714c", efectivo: "#47546f", bcp: "#9a4a12" };
-  const propio = flujo === "Personal" ? PROPIAS : [...PROPIAS, "joselyn", "fondo", "ahorro_comun", "uber"];
+  const propio = flujo === "Personal" ? PROPIAS : [...PROPIAS, "joselyn", "fondo", "ahorro_comun"];
   const efecto = (f) => suma(movs(inicioMes(), "9999", f), (m) => suma((m.lineas || []).filter((l) => propio.includes(l.c)), (l) => l.m));
   const hoy = suma(propio, saldo), pag = efecto((m) => ["gasto", "peaje"].includes(m.tipo)), tra = efecto((m) => m.tipo === "transferencia"), entro = efecto((m) => !["gasto", "peaje", "transferencia", "saldo_inicial"].includes(m.tipo));
   const ini = hoy - pag - tra - entro;
   let acum = ini;
-  const pasos = [["Inicio", ini, "var(--a)", 0, ini], ...[["Entró", entro, "var(--v)"], ["Pagos", pag, "var(--r)"], ["Traspasos", tra, "var(--m)"]].map(([n, v, c]) => { const a = acum; acum += v; return [n, v, c, Math.min(a, acum), Math.max(a, acum)]; }), ["Hoy", hoy, "var(--a)", 0, hoy]];
+  const pasos = [["Inicio", ini, "var(--a)", 0, ini], ...[["Entró", entro, "var(--v)"], ["Pagos", pag, "var(--r)"], ["Traspasos y depósitos", tra, "var(--m)"]].map(([n, v, c]) => { const a = acum; acum += v; return [n, v, c, Math.min(a, acum), Math.max(a, acum)]; }), ["Hoy", hoy, "var(--a)", 0, hoy]];
   const max = Math.max(1, ...pasos.map((p) => p[4]));
   const meta = Number(D.config.meta_ahorro || 0), ms = Number(D.config.meta_semanal || 1000);
   const anillo = (n, v, m, c) => `<div class="centro"><div style="display:flex;justify-content:center">${dona([[Math.min(v, m), c, m || 1]], 72, 9, `<span class="n15">${m ? pct(v, m) + "%" : "—"}</span>`)}</div><b>${n}</b><div class="s">${S(v)}${m ? " / " + N(m) : ""}</div></div>`;

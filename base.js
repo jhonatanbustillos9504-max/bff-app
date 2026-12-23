@@ -8,6 +8,8 @@ const N = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits:
 const S = (n) => (Number(n) < 0 ? "− " : "") + "S/ " + N(Math.abs(n || 0));
 const suma = (a, f) => a.reduce((t, x) => t + Number(f(x) || 0), 0);
 const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
+// porcentajes financieros: pueden ser negativos o pasar de 100 (pct es solo para barras)
+const pctReal = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 const dia = (f) => new Date(f + "T12:00:00Z");
 const iso = (d) => d.toISOString().slice(0, 10);
 const mas = (f, n) => iso(new Date(dia(f).getTime() + n * 864e5));
@@ -48,12 +50,16 @@ const inicioMes = () => D.hoy.slice(0, 8) + "01";
 // obligaciones con su vencimiento
 function obligaciones() {
   return D.fijos.map((f) => {
-    const falta = Math.max(0, Number(f.monto) - Number(f.pagado));
+    const atraso = Number(f.atrasado || 0);
+    const falta = Math.max(0, Number(f.monto) - Number(f.pagado)) + atraso;
     let vence = null;
     if (f.frecuencia === "diario") vence = D.hoy;
     else if (f.frecuencia === "mensual" && f.dia) { const [a, m] = D.hoy.split("-"); vence = `${a}-${m}-${String(Math.min(f.dia, new Date(Date.UTC(+a, +m, 0)).getUTCDate())).padStart(2, "0")}`; }
     const dias = vence ? Math.round((dia(vence) - dia(D.hoy)) / 864e5) : null;
     const [texto, color] = falta <= 0 ? ["Pagado", "v"] : dias === null ? ["Sin fecha", "a"] : dias < 0 ? ["Vencida", "r"] : dias === 0 ? ["Hoy", "n"] : dias <= 7 ? [`En ${dias} día${dias > 1 ? "s" : ""}`, "n"] : [corta(vence), "a"];
+    const vencido = Number(f.vencido || 0);
+    if (vencido > 0) return { ...f, vence: f.vence || vence, falta, dias: Math.min(dias ?? -1, -1), texto: "Vencida", color: "r" };
+    if (Number(f.sin_contar) > 0) return { ...f, falta, vence, dias: null, texto: "Antes de 2027", color: "a" };
     return { ...f, falta, vence, dias, texto, color };
   });
 }
