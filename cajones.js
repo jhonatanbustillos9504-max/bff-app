@@ -132,7 +132,12 @@ async function excel(periodo) {
   if (!periodo) return abrir("excel");
   try { await llamar("excel", { periodo }); cerrar(); aviso("Te lo envié al chat del bot ✓"); } catch (e) { aviso(e.message || "No se pudo crear", true); }
 }
-llamar("datos").catch((e) => ($("#vista").innerHTML = `<div class="card"><b>No se pudo abrir</b><p class="s">${esc(e.message)}</p></div>`));
+D = recordado();
+if (D) { pintar(); estado("Actualizando…"); }
+llamar("datos").catch((e) => {
+  if (D) return estado("Sin conexión: ves lo último guardado");
+  $("#vista").innerHTML = `<div class="card"><b>No se pudo abrir</b><p class="s">${esc(e.message)}</p></div>`;
+});
 
 // Se actualiza sola: cada 5 segundos con la app en pantalla y al volver a ella. No interrumpe un formulario abierto.
 let consultando = false;
@@ -147,8 +152,8 @@ async function refrescar() {
     const j = await r.json();
     consultando = false;
     if (antes !== pedidos || ocupado()) return;
-    if (r.status === 401 && j.desconectado) { guardarEquipo(""); D = null; await llamar("datos"); }
-    else if (r.ok && j.movimientos && JSON.stringify(j) !== JSON.stringify(D)) { D = j; pintar(); }
+    if (r.status === 401 && j.desconectado) { guardarEquipo(""); borrarTodo(); await llamar("datos"); }
+    else if (r.ok && j.movimientos) { if (JSON.stringify(j) !== JSON.stringify(D)) { D = j; pintar(); recordar(); } estado(); }
   } catch {} finally { consultando = false; }
 }
 setInterval(refrescar, 5000);

@@ -48,3 +48,6 @@ body{padding-top:calc(16px + env(safe-area-inset-top))}
 #acceso .caja{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;text-align:center}
 #acceso .ico-g{color:var(--o)}#acceso label{color:var(--s);font-size:11px;text-align:left;margin-top:4px}
 #acceso input{text-align:center;letter-spacing:6px;font-size:22px}#acceso button{margin-top:8px}
+
+#estado{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:20px;background:#26324f;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;z-index:3;pointer-events:none}
+#estado[hidden]{display:none}

@@ -88,6 +88,14 @@ function linea(vals, w, h, color, area) {
 }
 const vacio = (t) => `<p class="s" style="padding:10px 0">${t}</p>`;
 const aviso = (t, mal) => { const a = $("#aviso"); a.textContent = t; a.style.background = mal ? "var(--r)" : "var(--v)"; a.style.display = "block"; clearTimeout(a.t); a.t = setTimeout(() => (a.style.display = "none"), 2500); };
+// Lo último que se vio queda guardado en el celular, ligado a quien lo vio, para mostrarlo al instante.
+const duenio = () => (enTelegram() ? "t" + (tg.initDataUnsafe?.user?.id ?? "") : equipo() ? "e" + equipo().slice(0, 16) : "");
+const recordar = () => { try { localStorage.setItem("bff_ultimo", JSON.stringify({ q: duenio(), D })); } catch {} };
+const olvidar = () => { try { localStorage.removeItem("bff_ultimo"); } catch {} };
+const recordado = () => { try { const x = JSON.parse(localStorage.getItem("bff_ultimo")); return x && x.q && x.q === duenio() ? x.D : null; } catch { return null; } };
+// al perder el acceso se borra lo guardado y también lo que está en pantalla
+const borrarTodo = () => { olvidar(); estado(); D = null; for (const s of ["#vista", "#nav", "#acciones"]) $(s).innerHTML = ""; cerrar(); };
+const estado = (t) => { const e = $("#estado"); e.textContent = t || ""; e.hidden = !t; };
 // cambia en cada pedido: así una consulta automática que llega tarde no pisa algo recién guardado
 let pedidos = 0;
 async function llamar(accion, datos, idem) {
@@ -98,9 +106,10 @@ async function llamar(accion, datos, idem) {
   const j = await r.json();
   pedidos++;
   // celular desconectado: pide un código nuevo y repite la misma operación, con el mismo identificador
+  if (r.status === 403 || (r.status === 401 && j.desconectado)) borrarTodo();
   if (r.status === 401 && j.desconectado) { guardarEquipo(""); await pedirIngreso(); return llamar(accion, datos, idem); }
   if (!r.ok) throw new Error(j.error);
-  if (j.movimientos) { D = j; pintar(); }
+  if (j.movimientos) { D = j; pintar(); recordar(); estado(); }
   return j;
 }
 function ir(t, s) { tab = t; if (s) sub = s; pintar(); scrollTo(0, 0); }
