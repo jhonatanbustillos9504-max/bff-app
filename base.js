@@ -89,8 +89,12 @@ function linea(vals, w, h, color, area) {
 const vacio = (t) => `<p class="s" style="padding:10px 0">${t}</p>`;
 const aviso = (t, mal) => { const a = $("#aviso"); a.textContent = t; a.style.background = mal ? "var(--r)" : "var(--v)"; a.style.display = "block"; clearTimeout(a.t); a.t = setTimeout(() => (a.style.display = "none"), 2500); };
 async function llamar(accion, datos, idem) {
-  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData: tg?.initData, accion, datos, idem }) });
+  if (!enTelegram() && !sesion) await pedirIngreso();
+  const quien = enTelegram() ? { initData: tg.initData } : { equipo: equipo(), sesion };
+  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...quien, accion, datos, idem }) });
   const j = await r.json();
+  // la sesión venció (5 minutos sin usarla): pide el PIN y repite la misma operación, con el mismo identificador
+  if (r.status === 401 && j.pin) { sesion = ""; await pedirIngreso(); return llamar(accion, datos, idem); }
   if (!r.ok) throw new Error(j.error);
   if (j.movimientos) { D = j; pintar(); }
   return j;

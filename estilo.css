@@ -42,3 +42,9 @@ label{display:block;color:var(--s);font-size:11px;margin:11px 0 5px}
 #aviso{position:fixed;top:10px;left:14px;right:14px;padding:12px;border-radius:13px;font-weight:800;display:none;z-index:4;text-align:center;color:#06281c}
 
 .g3 .n28{font-size:clamp(17px,5.4vw,23px);white-space:nowrap}
+
+body{padding-top:calc(16px + env(safe-area-inset-top))}
+#acceso{position:fixed;inset:0;z-index:9;background:var(--f);display:flex;justify-content:center;overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 24px 24px}
+#acceso .caja{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;text-align:center}
+#acceso .ico-g{color:var(--o)}#acceso label{color:var(--s);font-size:11px;text-align:left;margin-top:4px}
+#acceso input{text-align:center;letter-spacing:6px;font-size:22px}#acceso button{margin-top:8px}

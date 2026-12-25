@@ -126,7 +126,7 @@ async function cambiarPeaje(servicio, actual, nuevo) {
 }
 function anular(id) {
   const hazlo = async (si) => { if (!si) return; try { await llamar("anular", { id }); cerrar(); aviso("Anulado ✓"); } catch (e) { aviso(e.message, true); } };
-  tg?.showConfirm ? tg.showConfirm("¿Anular este movimiento?", hazlo) : hazlo(confirm("¿Anular este movimiento?"));
+  enTelegram() && tg.showConfirm ? tg.showConfirm("¿Anular este movimiento?", hazlo) : hazlo(confirm("¿Anular este movimiento?"));
 }
 async function excel(periodo) {
   if (!periodo) return abrir("excel");

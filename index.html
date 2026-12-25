@@ -2,6 +2,11 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Bustillos Family Finance</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BFF">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="manifest" href="manifest.webmanifest">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <script>
@@ -13,5 +18,5 @@ document.write(`<link href="estilo.css?t=${t}" rel="stylesheet">`);
 <div id="aviso"></div><main id="vista"><p class="s">Cargando…</p></main>
 <div id="pie"><div id="acciones"></div><nav id="nav"></nav></div>
 <div id="velo"><div id="cajon"></div></div>
-<script>["base", "pantallas", "cajones"].forEach((n) => document.write(`<script src="${n}.js?t=${t}"><\/script>`));</script>
+<script>["base", "acceso", "pantallas", "cajones"].forEach((n) => document.write(`<script src="${n}.js?t=${t}"><\/script>`));</script>
 </body></html>
