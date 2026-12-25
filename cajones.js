@@ -133,3 +133,23 @@ async function excel(periodo) {
   try { await llamar("excel", { periodo }); cerrar(); aviso("Te lo envié al chat del bot ✓"); } catch (e) { aviso(e.message || "No se pudo crear", true); }
 }
 llamar("datos").catch((e) => ($("#vista").innerHTML = `<div class="card"><b>No se pudo abrir</b><p class="s">${esc(e.message)}</p></div>`));
+
+// Se actualiza sola: cada 5 segundos con la app en pantalla y al volver a ella. No interrumpe un formulario abierto.
+let consultando = false;
+async function refrescar() {
+  const ocupado = () => consultando || document.hidden || !D || $("#acceso") || $("#velo").style.display === "flex" || $("#velo").style.display === "block" || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
+  if (ocupado() || (!enTelegram() && !equipo())) return;
+  consultando = true;
+  const antes = pedidos;
+  try {
+    const quien = enTelegram() ? { initData: tg.initData } : { equipo: equipo() };
+    const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...quien, accion: "datos" }) });
+    const j = await r.json();
+    consultando = false;
+    if (antes !== pedidos || ocupado()) return;
+    if (r.status === 401 && j.desconectado) { guardarEquipo(""); D = null; await llamar("datos"); }
+    else if (r.ok && j.movimientos && JSON.stringify(j) !== JSON.stringify(D)) { D = j; pintar(); }
+  } catch {} finally { consultando = false; }
+}
+setInterval(refrescar, 5000);
+document.addEventListener("visibilitychange", refrescar);

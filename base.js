@@ -88,11 +88,15 @@ function linea(vals, w, h, color, area) {
 }
 const vacio = (t) => `<p class="s" style="padding:10px 0">${t}</p>`;
 const aviso = (t, mal) => { const a = $("#aviso"); a.textContent = t; a.style.background = mal ? "var(--r)" : "var(--v)"; a.style.display = "block"; clearTimeout(a.t); a.t = setTimeout(() => (a.style.display = "none"), 2500); };
+// cambia en cada pedido: así una consulta automática que llega tarde no pisa algo recién guardado
+let pedidos = 0;
 async function llamar(accion, datos, idem) {
+  pedidos++;
   if (!enTelegram() && !equipo()) await pedirIngreso();
   const quien = enTelegram() ? { initData: tg.initData } : { equipo: equipo() };
   const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...quien, accion, datos, idem }) });
   const j = await r.json();
+  pedidos++;
   // celular desconectado: pide un código nuevo y repite la misma operación, con el mismo identificador
   if (r.status === 401 && j.desconectado) { guardarEquipo(""); await pedirIngreso(); return llamar(accion, datos, idem); }
   if (!r.ok) throw new Error(j.error);
