@@ -115,7 +115,7 @@ function inicio() {
   const hayReal = ing > 0 || movs(t, t, (m) => esGasto(m) && categoria(m) === "carro").length;
   const haySemana = [-4, -3, -2, -1, 0].some((i) => ingresosCarro(mas(t, i), mas(t, i)) > 0);
   return `${dinero}${tarjetasPendientes(false)}${rojos.length ? `<div class="card rojo"><b class="r">● Saldo en negativo</b><div class="s">${rojos.map(esc).join(" · ")}</div></div>` : ""}${turno}
-  ${tarjetaSemana()}${pagos}
+  ${tarjetaSemana()}${tarjetaJoselyn()}${pagos}
   ${hayReal ? tarjetaReal() : ""}
   ${bruto > 0 ? `<div class="card alto"><div class="fila"><b class="tit">Cobranza del turno</b><b class="v x">${pct(cob, bruto)}% cobrado</b></div>${via(pct(cob, bruto))}
     <div class="fila" style="margin-top:8px"><span><span class="punto" style="background:var(--v)"></span> Cobrado ${S(cob)}</span><b class="n">○ Por cobrar ${S(porCob)}</b><span class="s">${saldo("uber") > 0 ? "Uber: " + fecha(depositoUber()) + " ›" : ""}</span></div></div>` : ""}

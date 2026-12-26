@@ -1,12 +1,15 @@
 // Consumos y peajes del correo por revisar y resumen semanal de Uber. Solo el titular.
-const LECTOR = (llave) => `// Lector de avisos de Bustillos Family Finance. Lee los avisos de consumo del BBVA y el resumen semanal de Uber.
+const LECTOR = (llave) => `// Lector de avisos de Bustillos Family Finance. Lee los avisos de dinero de BBVA, BCP, Interbank y Yape, y el resumen semanal de Uber.
 const LLAVE = "${llave}";
 const URL_BFF = "${API}";
 const BUSQUEDAS = [
   'from:procesos@bbva.com.pe subject:consumo newer_than:3d',
   'from:procesos@bbva.com.pe subject:plin newer_than:3d',
+  'from:procesos@bbva.com.pe subject:servicios newer_than:3d',
+  'from:procesos@bbva.com.pe subject:anulada newer_than:3d',
   'from:notificaciones@yape.pe newer_than:3d',
-  'from:notificaciones@notificacionesbcp.com.pe subject:consumo newer_than:3d',
+  'from:notificaciones@notificacionesbcp.com.pe newer_than:3d',
+  'from:servicioalcliente@netinterbank.com.pe newer_than:3d',
   'from:uber@uber.com subject:"ganancias semanales" newer_than:10d',
 ];
 function leer() {
@@ -17,8 +20,8 @@ function leer() {
     const id = m.getId();
     if (vistos.indexOf(id) >= 0 || correos.length >= 50) return;
     const de = m.getFrom(), texto = m.getPlainBody().slice(0, 20000);
-    // solo salen avisos de consumo, Plin y Yape; ningún otro correo (ni códigos ni claves)
-    if (/uber@uber\\.com/i.test(de) || /Has realizado el siguiente consumo|Plineaste S|Monto de yapeo|Tu pago fue realizado|Realizaste un consumo de/i.test(texto)) { correos.push({ de, para: m.getTo(), asunto: m.getSubject(), texto }); ids.push(id); }
+    // solo salen avisos de dinero (consumos, Plin, Yape, transferencias); ningún otro correo (ni códigos ni claves)
+    if (/uber@uber\\.com/i.test(de) || /Has realizado el siguiente consumo|Plineaste S|Monto de yapeo|Tu pago fue realizado|Realizaste un consumo|Realizaste un yapeo|compra ha sido anulada|Pagar servicio|Tarjeta Interbank|Constancia de transferencia/i.test(texto)) { correos.push({ de, para: m.getTo(), asunto: m.getSubject(), texto }); ids.push(id); }
     else vistos.push(id);
   })));
   // se envía aunque no haya nada nuevo: así la app muestra a qué hora revisó
@@ -26,7 +29,7 @@ function leer() {
     payload: JSON.stringify({ accion: "correo", llave: LLAVE, correos }) });
   const hechos = JSON.parse(r.getContentText()).hechos || [];
   ids.forEach((id, i) => { if (hechos[i] && hechos[i] !== "error") vistos.push(id); });
-  memoria.setProperty("vistos2", JSON.stringify(vistos.slice(-300)));
+  memoria.setProperty("vistos2", JSON.stringify(vistos.slice(-400)));
 }
 function instalar() {
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
@@ -60,6 +63,12 @@ function tarjetaConsumos() {
   const faltan = l.filter((c) => c.ver === "clasificar").length;
   return `<div class="card"><b class="tit">${faltan ? `Por clasificar (${faltan})` : "Consumos del correo"}</b>${l.map(fila).join("")}</div>`;
 }
+// lo que gastó Joselyn este mes (solo lo ve el titular)
+function tarjetaJoselyn() {
+  const l = movs(D.turno.slice(0, 8) + "01", "9999", (m) => m.autor === "pareja" && m.tipo === "gasto").sort((a, b) => b.id - a.id);
+  if (!l.length) return "";
+  return `<div class="card"><div class="fila"><b class="tit">Gastos de Joselyn · este mes</b><b class="r">${S(suma(l, (m) => m.salida))}</b></div>${l.slice(0, 5).map(filaMov).join("")}<button onclick="filtro='Casa';periodo='Todo';ir('movimientos')">Ver todos</button></div>`;
+}
 function tarjetasPendientes(soloUber) {
   const x = extras(), ser = (n) => "SER-" + String(n).padStart(6, "0");
   const peajes = x.avisos.map((a) => `<div class="mov" style="display:block"><b>${a.clase === "peaje" ? "Peaje" : "Parqueo"} ${S(a.monto)} · ${hora(a.hecho)}</b><div class="s">Llegó por correo. ¿Ya está dentro de ${ser(a.servicio)}?</div><div class="g2" style="margin:6px 0 0">${a.cabe ? `<button class="p" onclick="decidir(${a.id},'incluido')">Sí, es de esa carrera</button>` : "<span></span>"}<button onclick="decidir(${a.id},'aparte')">Es otro peaje</button></div></div>`).join("");
@@ -84,5 +93,5 @@ async function copiarLector() {
 function dibujarCorreo() {
   return marco("Conectar correo", F.texto
     ? `<p class="s">1. En la computadora abre script.google.com con el correo donde te llegan los avisos.<br>2. Proyecto nuevo: borra todo y pega este código.<br>3. Elige la función <b>instalar</b>, pulsa Ejecutar y acepta los permisos.</p><textarea id="lector" readonly style="width:100%;height:140px;font-size:10px">${esc(F.texto)}</textarea><button class="p" style="margin-top:8px" onclick="copiarLector()">Copiar el código</button><p class="s">No compartas este código: lleva tu llave.</p>`
-    : `<p class="s">La app leerá los avisos de consumo del BBVA y el resumen semanal de Uber. Empieza a contar desde que conectes.</p><button class="p" onclick="crearLlave()">Crear el código del lector</button>`, false);
+    : `<p class="s">La app leerá consumos, Plin, Yape y transferencias de BBVA, BCP e Interbank, y el resumen semanal de Uber. Empieza a contar desde que conectes.</p><button class="p" onclick="crearLlave()">Crear el código del lector</button>`, false);
 }

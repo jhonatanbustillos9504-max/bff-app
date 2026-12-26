@@ -1,5 +1,5 @@
 // Guarda la app en el celular para abrir al instante. Se renueva por detrás: lo nuevo se ve en la siguiente apertura.
-const C = "bff-v20";
+const C = "bff-v21";
 const F = ["index.html", "estilo.css", "base.js", "acceso.js", "pantallas.js", "reportes.js", "editar.js", "pendientes.js", "cajones.js", "manifest.webmanifest", "icono.png", "icono512.png"];
 // primero se baja todo y recién después se reemplaza, para no mezclar versiones
 async function actualizar() {
