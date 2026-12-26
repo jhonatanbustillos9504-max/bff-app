@@ -112,7 +112,7 @@ function dibujar() {
     h = D.pendientes.length ? chips("servicio", "¿Cuál te pagaron?", D.pendientes.map((p) => [p.id, `${fecha(p.turno)} · ${S(p.debe)}`])) + campo("monto", "Cuánto (vacío = todo)") + chips("destino", "¿A qué cuenta?", cuentasTodas().filter(([c]) => c !== "uber")) : vacio("No tienes nada por cobrar.");
     if (!D.pendientes.length) return marco(T[t], h, false);
   } else if (t === "turno") h = campo("inicio", "Km al empezar") + campo("fin", "Km al terminar (vacío si sigue abierto)");
-  else if (t === "carro2") h = campo("carro_compra", "Cuánto costó el carro (S/)") + campo("carro_valor", "Cuánto vale hoy (S/)") + campo("carro_soat", "SOAT al año (S/)") + campo("carro_km_dia", "Km en un día normal") + campo("carro_km", "Kilometraje actual");
+  else if (t === "carro2") h = campo("carro_compra", "Cuánto costó el carro (S/)") + campo("carro_valor", "Cuánto vale hoy (S/)") + campo("carro_soat", "SOAT al año (S/)") + campo("carro_km_dia", "Km supuestos por día (mientras se miden)") + campo("carro_km", "Kilometraje actual");
   else if (t === "carro") h = campo("aceite_ultimo", "Km del último cambio de aceite") + campo("aceite_proximo", "Km del próximo cambio") + campo("soat", "Vence el SOAT", "date") + campo("revision", "Vence la revisión técnica", "date");
   else if (t === "metas") h = titular() ? campo("meta_ahorro", "Meta de ahorro (S/)") + campo("meta_semanal", "Meta semanal para Joselyn (S/)") : vacio("Solo el titular cambia las metas.");
   else if (t === "obligacion") {

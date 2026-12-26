@@ -160,3 +160,12 @@ function carroPareja() {
   <div class="card"><div class="fila"><b class="tit">Cambio de aceite</b><b class="n">${ap && km ? "faltan " + N(Math.max(0, ap - km)) + " km" : "Sin registrar"}</b></div>${via(ap > au ? pct(km - au, ap - au) : 0, "var(--n)")}<div class="fila s"><span>${au ? N(au) : ""}</span><span>${ap ? N(ap) + " km" : ""}</span></div></div>`;
 }
 const kmActual = () => Math.max(Number(D.config.carro_km || 0), ...D.turnos.map((t) => Number(t.km_fin ?? t.km_inicio ?? 0)));
+// los km por día cambian mucho: se estudian con lo anotado en cada turno, sin fijar un número
+function tarjetaKmDia() {
+  const l = D.turnos.filter((t) => t.km_fin != null && t.km_fin > t.km_inicio).slice(-30).map((t) => ({ f: t.fecha, km: t.km_fin - t.km_inicio }));
+  const km = l.map((x) => x.km), max = Math.max(1, ...km);
+  return `<div class="card"><div class="fila"><b class="tit">Km por día · en estudio</b><span class="s">${l.length} ${l.length === 1 ? "día medido" : "días medidos"}</span></div>
+    ${l.length ? `<div class="g3 centro" style="margin-top:10px">${[["Mínimo", Math.min(...km)], ["Promedio", Math.round(suma(km, (x) => x) / km.length)], ["Máximo", Math.max(...km)]].map(([n, v]) => `<div><div class="s">${n}</div><b class="n18">${N(v)}</b></div>`).join("")}</div>
+    ${l.slice(-7).map((x) => `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="s" style="width:56px">${fecha(x.f)}</span><div style="flex:1">${via(pct(x.km, max), "var(--a)")}</div><b class="der" style="width:56px">${N(x.km)}</b></div>`).join("")}` : ""}
+    <div class="s" style="margin-top:10px">${l.length >= 5 ? "Los cálculos ya usan tu promedio medido." : `Anota el km al abrir y al cerrar turno. Desde 5 días medidos se usa tu promedio; por ahora es un supuesto de ${datosCarro().kmDia} km.`}</div></div>`;
+}
