@@ -71,7 +71,6 @@ function dibujar() {
     return marco(m.concepto || m.tipo.replace("_", " "), `${dep}<div class="card" style="margin-top:12px">${filaMov(m).replace(/onclick="[^"]*"/, "")}</div>${cambios ? `<p class="s">¿El peaje de este viaje era otro?</p><div style="display:grid;gap:8px">${cambios}</div>` : ""}${extraDetalle(m)}${titular() || m.autor === "pareja" ? `<button style="color:var(--r)" onclick="anular(${m.id})">Anular este movimiento</button>` : ""}`, false);
   }
   if (t === "correo") return dibujarCorreo();
-  if (t === "reserva") return marco("Anotar reserva", chips("app", "¿De dónde?", Object.entries(APPS)) + campo("monto", "Precio pactado (vacío si aún no sabes)") + campo("nota", "Nota (hora, cliente)", "texto"));
   if (t === "avisos") return marco("Avisos", [...proximas().map((f) => `<div class="mov"><div class="medio"><b>${esc(f.nombre)}</b><div class="s">${f.texto}</div></div><b>${S(f.falta)}</b></div>`), ...D.pendientes.map((p) => `<div class="mov"><div class="medio"><b>Por cobrar · ${esc(p.concepto)}</b><div class="s">${fecha(p.turno)}</div></div><b class="n">${S(p.debe)}</b></div>`)].join("") || vacio("Todo al día ✓"), false);
   if (t === "historial") return marco("Historial pagado", movs("0", "9999", (m) => m.grupo).map(filaMov).join("") || vacio("Aún no hay pagos."), false);
   if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["incentivo", "Promoción / bono"], ["peaje", "Peaje o parqueo (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
@@ -117,16 +116,9 @@ async function guardar() {
   const v = F.v, t = F.tipo;
   if (CORRIGE.includes(t)) return guardarCorreccion();
   let accion = "mover", d;
-  if (t === "reserva") {
-    const monto = opc(v.monto);
-    if (Number.isNaN(monto) || monto === 0) return aviso("Revisa el monto", true);
-    $("#ok").disabled = true;
-    try { await llamar("reserva_crear", { app: v.app, monto, nota: (v.nota || "").trim() }); cerrar(); aviso("Anotado ✓"); } catch (e) { $("#ok").disabled = false; aviso(e.message, true); }
-    return;
-  }
   if (t === "servicio") {
     const directo = v.app === "uber" && v.donde !== "uber";
-    d = { app: v.app, ganancia: num(v.ganancia), donde: v.app === "corporativo" ? "por_cobrar" : v.donde, ...(v.reserva ? { reserva: v.reserva } : {}), recibido: directo ? num(v.recibido) : null,
+    d = { app: v.app, ganancia: num(v.ganancia), donde: v.app === "corporativo" ? "por_cobrar" : v.donde, recibido: directo ? num(v.recibido) : null,
       gastos: gastosEscritos().map((g) => ({ ...(g.id === undefined ? {} : { id: Number(g.id) }), monto: num(g.monto), clase: g.clase })) };
     if (!(d.ganancia > 0) || d.gastos.some((g) => !(g.monto > 0)) || (directo && !(d.recibido > 0))) return aviso("Revisa los montos", true);
     accion = "servicio2";
