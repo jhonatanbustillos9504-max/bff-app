@@ -99,7 +99,7 @@ const estado = (t) => { const e = $("#estado"); e.textContent = t || ""; e.hidde
 // cambia en cada pedido: así una consulta automática que llega tarde no pisa algo recién guardado
 let pedidos = 0;
 // Envíos que escriben dinero: se anotan antes de salir y se borran solo cuando el servidor responde.
-const ESCRIBE = ["servicio", "mover", "pagar", "corregir"];
+const ESCRIBE = ["servicio2", "mover", "pagar", "corregir"];
 const pendiente = () => { try { return JSON.parse(localStorage.getItem("bff_pendiente")); } catch { return null; } };
 const anotarPendiente = (p) => { try { p ? localStorage.setItem("bff_pendiente", JSON.stringify(p)) : localStorage.removeItem("bff_pendiente"); } catch {} };
 const SIN_CONFIRMAR = "No se confirmó. Usa «Reintentar»: no se duplica.";
@@ -136,7 +136,7 @@ async function llamar(accion, datos, idem, vista) {
   if (j.movimientos) { D = j; pintar(); recordar(); estado(); }
   return j;
 }
-const QUE = { servicio: "Servicio", mover: "Movimiento", pagar: "Pago", corregir: "Corrección" };
+const QUE = { servicio2: "Servicio", mover: "Movimiento", pagar: "Pago", corregir: "Corrección" };
 function pintarPendiente() {
   let e = $("#pendiente");
   const p = pendiente();
@@ -148,7 +148,11 @@ function pintarPendiente() {
 async function reintentarPendiente() {
   const p = pendiente();
   if (!p) return pintarPendiente();
-  try { await llamar(p.accion, p.datos, p.idem); cerrar(); aviso("Guardado ✓"); } catch (e) { aviso(e.message, true); }
+  try {
+    const j = await llamar(p.accion, p.datos, p.idem);
+    if (j.vista) return mostrarVista(p.accion, p.datos, p.idem, j.vista);
+    cerrar(); aviso("Guardado ✓");
+  } catch (e) { aviso(e.message, true); }
 }
 function descartarPendiente() {
   if (!confirm("Si llegó a guardarse, seguirá en Movimientos. Revisa antes de volver a anotarlo. ¿Descartar?")) return;

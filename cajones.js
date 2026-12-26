@@ -2,23 +2,38 @@ let F;
 const cuentasTodas = () => D.cuentas.filter((c) => c.codigo !== "por_cobrar").map((c) => [c.codigo, c.nombre]);
 const llave = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 function abrir(tipo, ini = {}) {
-  F = { tipo, id: ini.id, idem: llave(), v: { app: "uber", donde: "uber", clase: "peaje", ...ini } };
+  F = { tipo, id: ini.id, idem: llave(), v: { app: "uber", donde: "uber", clase: "peaje", ...(tipo === "servicio" ? preferido() : {}), gastos: [], ...ini } };
   if (tipo === "obligacion") { const f = D.fijos.find((x) => x.id === ini.id); F.v = f ? { ...f } : { frecuencia: "mensual", grupo: ini.grupo || "casa" }; }
   if (tipo === "turno") { const t = D.turnos.find((x) => x.fecha === D.turno); F.v = { inicio: t?.km_inicio ?? "", fin: t?.km_fin ?? "" }; }
   if (tipo === "carro" || tipo === "metas") F.v = { ...D.config };
   dibujar(); $("#velo").style.display = "flex"; $("#cajon").scrollTop = 0;
+  // el teclado sale listo para escribir la ganancia
+  if (tipo === "servicio") $("#cajon").querySelector('[data-k="ganancia"]')?.focus();
 }
 const cerrar = () => ($("#velo").style.display = "none");
 const chips = (k, t, ops) => `<label>${t}</label><div class="chips">${ops.map(([v, n]) => `<button class="${String(F.v[k]) === String(v) ? "on" : ""}" onclick="F.v['${k}']='${v}';dibujar()">${esc(n)}</button>`).join("")}</div>`;
-const campo = (k, t, tipo = "decimal") => `<label>${t}</label><input ${tipo === "date" ? 'type="date"' : tipo === "decimal" ? 'inputmode="decimal"' : ""} value="${esc(F.v[k])}" oninput="F.v['${k}']=this.value">`;
-// peajes anotados sueltos: se elige por número, nunca se adivina por el monto. Al elegir se completa el importe
-const elegirPeaje = (k, t) => {
-  const otro = k === "peaje" ? "parqueo" : "peaje";
-  const l = (D.sueltos || []).filter((p) => String(p.id) !== String(F.v[otro + "_id"]));
-  if (!l.length) return "";
-  const op = (id, n, monto) => `<button class="${String(F.v[k + "_id"]) === String(id) ? "on" : ""}" onclick="F.v['${k}_id']='${id}';${monto === null ? "" : `F.v['${k}']='${monto}';`}dibujar()">${esc(n)}</button>`;
-  return `<label>${t} <span class="s">(solo si hubo)</span></label><div class="chips">${l.map((p) => op(p.id, `${p.clase} ${p.ref} · ${fecha(p.turno)} · ${S(p.monto)}`, Number(p.monto))).join("")}${op(0, "Es nuevo", null)}</div>`;
-};
+const campo = (k, t, tipo = "decimal") => `<label>${t}</label><input data-k="${k}" ${tipo === "date" ? 'type="date"' : tipo === "decimal" ? 'inputmode="decimal"' : ""} value="${esc(F.v[k])}" oninput="F.v['${k}']=this.value;pintarTotal()">`;
+// Peajes y parqueos de la carrera: varios, a un toque. Los montos son los que más se pagan.
+const PEAJES = [6.3, 7.5, 13.6], PARQUEO = 6.3;
+const libres = () => (D.sueltos || []).filter((p) => !F.v.gastos.some((g) => String(g.id) === String(p.id)));
+function agregarGasto(clase, monto, id) { F.v.gastos.push({ clase, monto: monto === "" ? "" : Number(monto).toFixed(2), id, otro: monto === "" }); dibujar(); if (monto === "") $("#cajon").querySelector(`[data-g="${F.v.gastos.length - 1}"]`)?.focus(); }
+function quitarGasto(i) { F.v.gastos.splice(i, 1); dibujar(); }
+const nombreGasto = (g) => (g.clase === "peaje" ? "Peaje" : "Parqueo / aeropuerto");
+const gastosValidos = () => F.v.gastos.filter((g) => num(g.monto) > 0);
+function totalServicio() { return (num(F.v.ganancia) || 0) + suma(gastosValidos(), (g) => num(g.monto)); }
+function pintarTotal() { const e = $("#total"); if (e) e.textContent = S(totalServicio()); }
+function listaGastos(editando) {
+  const lista = F.v.gastos, n = lista.filter((g) => g.clase === "peaje").length;
+  const entrada = (g, i) => `<input data-g="${i}" inputmode="decimal" placeholder="Monto" style="width:96px;padding:6px 8px" value="${esc(g.monto)}" oninput="F.v.gastos[${i}].monto=this.value;pintarTotal()">`;
+  const filas = lista.map((g, i) => `<div class="fila linea"><span>${nombreGasto(g)}${g.actual === undefined && g.id !== undefined ? ' <span class="s">anotado</span>' : ""}</span><span class="fila">${g.bloqueado ? `<b>${S(g.monto)}</b><span class="s">ya devuelto</span>` : (g.id === undefined && g.otro) || (editando && g.actual !== undefined) ? entrada(g, i) : `<b>${S(g.monto)}</b>`}${g.bloqueado ? "" : `<button class="quitar r" aria-label="Quitar" onclick="quitarGasto(${i})">×</button>`}</span></div>`).join("");
+  const boton = (t, js) => `<button onclick="${js}">${t}</button>`;
+  const anotados = libres().map((p) => boton(`${p.clase} anotado ${S(p.monto)} · ${fecha(p.turno)}`, `agregarGasto('${p.clase}',${Number(p.monto)},${p.id})`)).join("");
+  const peajes = PEAJES.map((m, i) => boton(`+ ${!n && !i ? "Peaje " : ""}${m.toFixed(2)}`, `agregarGasto('peaje',${m})`)).join("");
+  return `<label>Peajes${n ? ` (${n}) · ${S(suma(gastosValidos().filter((g) => g.clase === "peaje"), (g) => num(g.monto)))}` : " <span class=\"s\">(un toque por cada uno)</span>"}</label>${filas}<div class="chips">${peajes}${boton("Otro monto", "agregarGasto('peaje','')")}${boton(`+ Parqueo ${PARQUEO.toFixed(2)}`, `agregarGasto('parqueo',${PARQUEO})`)}${boton("Otro parqueo", "agregarGasto('parqueo','')")}${anotados}</div>`;
+}
+// la última app y cuenta usadas quedan marcadas para la siguiente carrera
+const preferido = () => { try { const p = JSON.parse(localStorage.getItem("bff_pref")); return p && APPS[p.app] ? p : {}; } catch { return {}; } };
+const recordarPreferido = (d) => { try { localStorage.setItem("bff_pref", JSON.stringify({ app: d.app, donde: d.donde })); } catch {} };
 // peajes de Uber que faltan: se marcan a mano los que vinieron en el depósito
 const marcarUber = (lista) => {
   if (!lista.length) return "";
@@ -56,9 +71,10 @@ function dibujar() {
   if (t === "servicio") {
     const donde = F.v.app === "corporativo" ? [] : ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
     if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
-    h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + campo("peaje", "Peaje (vacío si no hubo)") + elegirPeaje("peaje", "¿Qué peaje es?") + campo("parqueo", "Parqueo / aeropuerto (vacío si no hubo)") + elegirPeaje("parqueo", "¿Qué parqueo es?") +
+    h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + listaGastos(false) +
       (donde.length ? chips("donde", "¿Dónde quedó el pago?", cuentasTodas().filter(([c]) => donde.includes(c))) : '<p class="s" style="margin-top:10px">Queda por cobrar.</p>') +
-      (F.v.app === "uber" && F.v.donde !== "uber" ? campo("recibido", "Total que te pagó el pasajero") : "");
+      (F.v.app === "uber" && F.v.donde !== "uber" ? campo("recibido", "Total que te pagó el pasajero") : "") +
+      `<div class="fila" style="margin-top:14px"><span class="s">Total del servicio</span><b class="n18 v" id="total">${S(totalServicio())}</b></div>`;
   } else if (t === "incentivo") {
     const donde = ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
     if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
@@ -83,7 +99,7 @@ function dibujar() {
     if (t === "transferencia" && F.v.origen === "uber") h += marcarUber(D.peajes_uber || []);
   }
   if (t === "peaje") h = chips("clase", "¿Qué pagaste?", [["peaje", "Peaje"], ["parqueo", "Parqueo / aeropuerto"]]) + h;
-  marco(T[t], h, !(t === "metas" && !titular()), t === "servicio" ? "Revisar" : "Guardar");
+  marco(T[t], h, !(t === "metas" && !titular()));
 }
 const num = (x) => { const s = String(x ?? "").trim().replace(",", "."); return /^\d{1,7}(\.\d{1,2})?$/.test(s) ? Number(s) : NaN; };
 const opc = (x) => (String(x ?? "").trim() === "" ? null : num(x));
@@ -93,10 +109,10 @@ async function guardar() {
   let accion = "mover", d;
   if (t === "servicio") {
     const directo = v.app === "uber" && v.donde !== "uber";
-    d = { app: v.app, ganancia: num(v.ganancia), peaje: v.peaje ? num(v.peaje) : 0, parqueo: v.parqueo ? num(v.parqueo) : 0, donde: v.app === "corporativo" ? "por_cobrar" : v.donde, recibido: directo ? num(v.recibido) : null };
-    for (const k of ["peaje", "parqueo"]) d[k + "_id"] = d[k] > 0 && v[k + "_id"] !== undefined ? Number(v[k + "_id"]) : null;
-    if (!(d.ganancia > 0) || Number.isNaN(d.peaje) || Number.isNaN(d.parqueo) || (directo && !(d.recibido > 0))) return aviso("Revisa los montos", true);
-    accion = "servicio";
+    d = { app: v.app, ganancia: num(v.ganancia), donde: v.app === "corporativo" ? "por_cobrar" : v.donde, recibido: directo ? num(v.recibido) : null,
+      gastos: v.gastos.map((g) => ({ ...(g.id === undefined ? {} : { id: Number(g.id) }), monto: num(g.monto), clase: g.clase })) };
+    if (!(d.ganancia > 0) || d.gastos.some((g) => !(g.monto > 0)) || (directo && !(d.recibido > 0))) return aviso("Revisa los montos", true);
+    accion = "servicio2";
   } else if (t === "turno") {
     d = { inicio: num(v.inicio), fin: opc(v.fin) }; accion = "km";
     if (!(d.inicio >= 0) || Number.isNaN(d.fin) || (d.fin !== null && d.fin < d.inicio)) return aviso("Revisa los kilómetros", true);
@@ -127,14 +143,18 @@ async function guardar() {
   // saldo negativo: se avisa, no se bloquea
   if (accion !== "servicio" && ["gasto", "pagar"].includes(t) && saldo(d.origen) - d.monto < 0 &&
       !confirm(`${D.cuentas.find((c) => c.codigo === d.origen)?.nombre} quedará en ${S(saldo(d.origen) - d.monto)}. ¿Guardar igual?`)) return;
-  // el servicio siempre muestra su efecto antes de guardar; el peaje suelto, solo si hay algo que advertir
-  if (accion === "servicio" || (accion === "mover" && d.tipo === "peaje")) return revisar(accion, d, accion === "servicio");
-  await enviar(accion, d);
+  // se guarda de frente; si el servidor tiene algo que advertir, no guarda y muestra la revisión
+  await enviar(accion, accion === "servicio2" || d.tipo === "peaje" ? { ...d, limpio: true } : d);
 }
 async function enviar(accion, d) {
   const f = F;
   if ($("#ok")) $("#ok").disabled = true;
-  try { await llamar(accion, d, f.idem); cerrar(); aviso("Guardado ✓"); }
+  try {
+    const j = await llamar(accion, d, f.idem);
+    if (j.vista) return mostrarVista(accion, d, f.idem, j.vista);
+    if (accion === "servicio2") recordarPreferido(d);
+    cerrar(); aviso("Guardado ✓");
+  }
   catch (e) { if ($("#ok")) $("#ok").disabled = false; aviso(e.message || "Sin conexión", true); }
 }
 async function cambiarPeaje(servicio, actual, nuevo) {
