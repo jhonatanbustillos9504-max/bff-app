@@ -91,7 +91,7 @@ function semanaTurnos() {
   <div class="barras" style="height:130px">${datos.map((x) => `<div>${x.i ? `<b>${N(x.i)}</b><span class="col ${x.f === D.turno ? "sel" : ""}" style="height:${(x.i / max) * 82 + 4}px"><i style="height:${pct(x.i - x.c, x.i)}%"></i></span>` : `<span style="padding-bottom:14px">${x.f > D.turno ? "—" : "Libre"}</span>`}<span class="${x.f === D.turno ? "o" : ""}">${fecha(x.f, { weekday: "narrow" }).toUpperCase()} ${+x.f.slice(8)}</span></div>`).join("")}</div></div>`;
 }
 function inicio() {
-  if (!titular()) return tarjetaSemana() + tarjetaObligaciones();
+  if (!titular()) return tarjetaConsumos() + tarjetaSemana() + tarjetaObligaciones();
   const t = D.turno, ing = ingresosCarro(t, t), km = kmTrabajo(t, t), reg = D.turnos.find((x) => x.fecha === t);
   const sv = movs(t, t, (m) => m.tipo === "servicio");
   const bruto = suma(sv, (m) => Number(m.ganancia) + Number(m.peaje?.monto || 0));

@@ -4,6 +4,9 @@ const LLAVE = "${llave}";
 const URL_BFF = "${API}";
 const BUSQUEDAS = [
   'from:procesos@bbva.com.pe subject:consumo newer_than:3d',
+  'from:procesos@bbva.com.pe subject:plin newer_than:3d',
+  'from:notificaciones@yape.pe newer_than:3d',
+  'from:notificaciones@notificacionesbcp.com.pe subject:consumo newer_than:3d',
   'from:uber@uber.com subject:"ganancias semanales" newer_than:10d',
 ];
 function leer() {
@@ -14,8 +17,8 @@ function leer() {
     const id = m.getId();
     if (vistos.indexOf(id) >= 0 || correos.length >= 50) return;
     const de = m.getFrom(), texto = m.getPlainBody().slice(0, 20000);
-    // del banco solo salen los avisos de consumo con tarjeta, ningún otro correo
-    if (/uber@uber\\.com/i.test(de) || /Has realizado el siguiente consumo/i.test(texto)) { correos.push({ de, asunto: m.getSubject(), texto }); ids.push(id); }
+    // solo salen avisos de consumo, Plin y Yape; ningún otro correo (ni códigos ni claves)
+    if (/uber@uber\\.com/i.test(de) || /Has realizado el siguiente consumo|Plineaste S|Monto de yapeo|Tu pago fue realizado|Realizaste un consumo de/i.test(texto)) { correos.push({ de, para: m.getTo(), asunto: m.getSubject(), texto }); ids.push(id); }
     else vistos.push(id);
   })));
   // se envía aunque no haya nada nuevo: así la app muestra a qué hora revisó
@@ -39,14 +42,14 @@ const diaLima = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Amer
 const esPersonal = (id, monto) => confirm(`¿Pasar ${monto} a gasto Personal? Ya no aparecerá en tus carreras.`) && pedir("peaje_personal", { id }, "Guardado como Personal ✓");
 const CLASES = [["carro", "Carro"], ["hogar", "Casa"], ["personal", "Personal"], ["hormiga", "Hormiga"], ["intereses", "Intereses"]];
 const consumoDecidir = (id, que) => pedir("consumo", { id, que }, "Listo ✓");
-const noEsGasto = (id, monto) => confirm(`¿Quitar ${monto}? Se anula y el dinero vuelve a BBVA.`) && consumoDecidir(id, "no_gasto");
+const noEsGasto = (id, monto) => confirm(`¿Quitar ${monto}? Se anula y el dinero vuelve a la cuenta.`) && consumoDecidir(id, "no_gasto");
 const cambiando = {};
 const cambiar = (id) => { cambiando[id] = true; pintar(); };
 function tarjetaConsumos() {
-  const l = extras().consumos || [];
+  const l = (titular() ? extras().consumos : D.consumos) || [];
   if (!l.length) return "";
   const fila = (c) => {
-    const cab = `<div class="fila"><b>${esc(c.comercio)}</b><b>${S(c.monto)}</b></div><div class="s">${fecha(diaLima(c.hecho))} ${hora(c.hecho)}</div>`;
+    const cab = `<div class="fila"><b>${titular() && c.autor === "pareja" ? "Joselyn · " : ""}${esc(c.comercio)}</b><b>${S(c.monto)}</b></div><div class="s">${fecha(diaLima(c.hecho))} ${hora(c.hecho)}</div>`;
     const botones = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${CLASES.map(([k, t]) => `<button onclick="consumoDecidir(${c.id},'${k}')">${t}</button>`).join("")}<button onclick="noEsGasto(${c.id},'${S(c.monto)}')">No es gasto</button></div>`;
     const cuerpo = c.ver === "clasificar" || cambiando[c.id] ? botones
       : c.ver === "doble" ? `<div class="s">¿También lo anotaste a mano?</div><div class="g2" style="margin:6px 0 0"><button class="p" onclick="consumoDecidir(${c.id},'mismo')">Sí, contarlo una vez</button><button onclick="consumoDecidir(${c.id},'visto')">No, son dos</button></div>`
