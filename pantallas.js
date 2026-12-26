@@ -139,7 +139,7 @@ function infResumen() {
   ${venc ? `<div class="card fila rojo" style="background:#2a1c2c"><div><b><span class="r">●</span> ${esc(venc.nombre)} vencida</b><div class="s">Vencido ${S(venc.vencido)}</div></div><button style="width:auto;padding:8px 18px;background:var(--r);border:0;color:#2a0b0b" onclick="ir('pagos')">Ver</button></div>` : ""}
   <button onclick="excel()">Descargar en Excel</button>`;
 }
-const CATS = [["hogar", "Hogar", "var(--v)"], ["carro", "Carro", "var(--a)"], ["personal", "Personal", "var(--o)"], ["intereses", "Intereses", "var(--r)"]];
+const CATS = [["carro", "Carro", "var(--a)"], ["hogar", "Hogar", "var(--v)"], ["intereses", "Intereses", "var(--r)"], ["personal", "Personal", "var(--o)"]];
 function infGastos() {
   const [a, m, dd] = D.hoy.split("-").map(Number);
   const iniPrev = iso(new Date(Date.UTC(a, m - 2, 1))), finPrev = iso(new Date(Date.UTC(a, m - 2, Math.min(dd, new Date(Date.UTC(a, m - 1, 0)).getUTCDate()))));

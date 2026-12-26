@@ -15,20 +15,27 @@ const chips = (k, t, ops) => `<label>${t}</label><div class="chips">${ops.map(([
 const campo = (k, t, tipo = "decimal") => `<label>${t}</label><input data-k="${k}" ${tipo === "date" ? 'type="date"' : tipo === "decimal" ? 'inputmode="decimal"' : ""} value="${esc(F.v[k])}" oninput="F.v['${k}']=this.value;pintarTotal()">`;
 // Peajes y parqueos de la carrera: varios, y el monto de cada uno lo escribe él.
 const libres = () => (D.sueltos || []).filter((p) => !F.v.gastos.some((g) => String(g.id) === String(p.id)));
-function agregarGasto(clase, monto = "", id) { F.v.gastos.push({ clase, monto: monto === "" ? "" : Number(monto).toFixed(2), id }); dibujar(); if (monto === "") $("#cajon").querySelector(`[data-g="${F.v.gastos.length - 1}"]`)?.focus(); }
+function agregarGasto(clase, monto, id) { F.v.gastos.push({ clase, monto: Number(monto).toFixed(2), id }); dibujar(); }
 function quitarGasto(i) { F.v.gastos.splice(i, 1); dibujar(); }
 const nombreGasto = (g) => (g.clase === "peaje" ? "Peaje" : "Parqueo / aeropuerto");
 const gastosValidos = () => F.v.gastos.filter((g) => num(g.monto) > 0);
 function totalServicio() { return (num(F.v.ganancia) || 0) + suma(gastosValidos(), (g) => num(g.monto)); }
-const tituloPeajes = () => { const l = gastosValidos().filter((g) => g.clase === "peaje"); return l.length ? `Peajes (${l.length}) · ${S(suma(l, (g) => num(g.monto)))}` : "Peajes y parqueo"; };
-function pintarTotal() { const e = $("#total"); if (e) e.textContent = S(totalServicio()); const h = $("#peajes"); if (h) h.textContent = tituloPeajes(); }
-function listaGastos(editando) {
-  const lista = F.v.gastos;
-  const entrada = (g, i) => `<input data-g="${i}" inputmode="decimal" placeholder="Monto" style="width:96px;padding:6px 8px" value="${esc(g.monto)}" oninput="F.v.gastos[${i}].monto=this.value;pintarTotal()">`;
-  const filas = lista.map((g, i) => `<div class="fila linea"><span>${nombreGasto(g)}${g.actual === undefined && g.id !== undefined ? ' <span class="s">anotado</span>' : ""}</span><span class="fila">${g.bloqueado ? `<b>${S(g.monto)}</b><span class="s">ya devuelto</span>` : g.id === undefined || (editando && g.actual !== undefined) ? entrada(g, i) : `<b>${S(g.monto)}</b>`}${g.bloqueado ? "" : `<button class="quitar r" aria-label="Quitar" onclick="quitarGasto(${i})">×</button>`}</span></div>`).join("");
-  const boton = (t, js) => `<button onclick="${js}">${t}</button>`;
-  const anotados = libres().map((p) => boton(`${p.clase} anotado ${S(p.monto)} · ${fecha(p.turno)}`, `agregarGasto('${p.clase}',${Number(p.monto)},${p.id})`)).join("");
-  return `<label id="peajes">${tituloPeajes()}</label>${filas}<div class="chips">${boton("+ Peaje", "agregarGasto('peaje')")}${boton("+ Parqueo", "agregarGasto('parqueo')")}${anotados}</div>`;
+function pintarTotal() { const e = $("#total"); if (e) e.textContent = S(totalServicio()); }
+// un campo por clase: se escribe el total de la carrera, aunque hayan sido varios peajes
+const delCampo = (clase) => F.v.gastos.find((g) => g.clase === clase && !g.bloqueado && (g.id === undefined || g.actual !== undefined));
+function escribirGasto(clase, monto) { const g = delCampo(clase); if (g) g.monto = monto; else F.v.gastos.push({ clase, monto }); pintarTotal(); }
+// un campo nuevo que quedó vacío no es un gasto
+const gastosEscritos = () => F.v.gastos.filter((g) => g.id !== undefined || String(g.monto).trim() !== "");
+function listaGastos() {
+  const campos = [["peaje", "Peaje (total de la carrera)"], ["parqueo", "Parqueo / aeropuerto (total)"]].map(([clase, t]) => {
+    const g = delCampo(clase);
+    const entrada = `<input data-g="${clase}" inputmode="decimal" placeholder="Vacío si no hubo" value="${esc(g?.monto)}" oninput="escribirGasto('${clase}',this.value)">`;
+    return `<label>${t}</label>${g?.actual === undefined ? entrada : `<div class="fila">${entrada}<button class="quitar r" aria-label="Quitar ${clase}" onclick="quitarGasto(F.v.gastos.indexOf(delCampo('${clase}')))">×</button></div>`}`;
+  }).join("");
+  // aparte del campo: lo anotado antes y lo que ya devolvieron
+  const otros = F.v.gastos.map((g, i) => (g === delCampo(g.clase) ? "" : `<div class="fila linea"><span>${nombreGasto(g)}${g.actual === undefined && g.id !== undefined ? ' <span class="s">anotado</span>' : ""}</span><span class="fila"><b>${S(g.monto)}</b>${g.bloqueado ? '<span class="s">ya devuelto</span>' : `<button class="quitar r" aria-label="Quitar" onclick="quitarGasto(${i})">×</button>`}</span></div>`)).join("");
+  const anotados = libres().map((p) => `<button onclick="agregarGasto('${p.clase}',${Number(p.monto)},${p.id})">${p.clase} anotado ${S(p.monto)} · ${fecha(p.turno)}</button>`).join("");
+  return campos + otros + (anotados ? `<div class="chips" style="margin-top:8px">${anotados}</div>` : "");
 }
 // la última app y cuenta usadas quedan marcadas para la siguiente carrera
 const preferido = () => { try { const p = JSON.parse(localStorage.getItem("bff_pref")); return p && APPS[p.app] ? p : {}; } catch { return {}; } };
@@ -70,7 +77,7 @@ function dibujar() {
   if (t === "servicio") {
     const donde = F.v.app === "corporativo" ? [] : ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
     if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
-    h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + listaGastos(false) +
+    h = chips("app", "¿De dónde?", Object.entries(APPS)) + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + listaGastos() +
       (donde.length ? chips("donde", "¿Dónde quedó el pago?", cuentasTodas().filter(([c]) => donde.includes(c))) : '<p class="s" style="margin-top:10px">Queda por cobrar.</p>') +
       (F.v.app === "uber" && F.v.donde !== "uber" ? campo("recibido", "Total que te pagó el pasajero") : "") +
       `<div class="fila" style="margin-top:14px"><span class="s">Total del servicio</span><b class="n18 v" id="total">${S(totalServicio())}</b></div>`;
@@ -92,7 +99,7 @@ function dibujar() {
   } else {
     if (t === "gasto" || t === "ingreso") h += campo("concepto", "¿Qué fue?", "texto");
     h += campo("monto", "Monto");
-    if (t === "gasto") h += chips("categoria", "Categoría", [["carro", "Carro"], ["hogar", "Hogar"], ["personal", "Personal"], ["hormiga", "Hormiga"], ["intereses", "Intereses"]]);
+    if (t === "gasto") h += chips("categoria", "Categoría", [["carro", "Carro"], ["hogar", "Hogar"], ["hormiga", "Hormiga"], ["intereses", "Intereses"], ["personal", "Personal"]]);
     if (["gasto", "pagar", "transferencia", "entregar"].includes(t)) h += chips("origen", t === "transferencia" || t === "entregar" ? "Sale de" : "Pagado con", cuentasTodas().filter(([c]) => t !== "entregar" || PROPIAS.includes(c)));
     if (["ingreso", "transferencia", "saldo_inicial"].includes(t)) h += chips("destino", "Entra a", cuentasTodas());
     if (t === "transferencia" && F.v.origen === "uber") h += marcarUber(D.peajes_uber || []);
@@ -109,7 +116,7 @@ async function guardar() {
   if (t === "servicio") {
     const directo = v.app === "uber" && v.donde !== "uber";
     d = { app: v.app, ganancia: num(v.ganancia), donde: v.app === "corporativo" ? "por_cobrar" : v.donde, recibido: directo ? num(v.recibido) : null,
-      gastos: v.gastos.map((g) => ({ ...(g.id === undefined ? {} : { id: Number(g.id) }), monto: num(g.monto), clase: g.clase })) };
+      gastos: gastosEscritos().map((g) => ({ ...(g.id === undefined ? {} : { id: Number(g.id) }), monto: num(g.monto), clase: g.clase })) };
     if (!(d.ganancia > 0) || d.gastos.some((g) => !(g.monto > 0)) || (directo && !(d.recibido > 0))) return aviso("Revisa los montos", true);
     accion = "servicio2";
   } else if (t === "turno") {

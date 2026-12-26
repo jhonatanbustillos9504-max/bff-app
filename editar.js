@@ -76,7 +76,7 @@ function dibujarCorreccion() {
   const v = F.v;
   const cuentas = v.app === "corporativo" ? ["por_cobrar"] : [...BANCOS, ...(v.app === "uber" ? ["uber"] : []), "por_cobrar"];
   marco(`Corregir SER-${String(d.id).padStart(6, "0")}`,
-    `<p class="s">${APPS[v.app]} · conserva su fecha y turno</p>` + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + listaGastos(true) + preguntas() +
+    `<p class="s">${APPS[v.app]} · conserva su fecha y turno</p>` + campo("ganancia", "Tu ganancia (sin peaje ni parqueo)") + listaGastos() + preguntas() +
     cuentaChips("cuenta", "¿Dónde quedó el pago?", cuentas) + (v.app === "uber" && !["uber", "por_cobrar"].includes(v.cuenta) ? campo("recibido", "Total que te pagó el pasajero") : "") +
     (d.cobros.length ? `<label>Cobros registrados</label>${d.cobros.map((c) => `<div class="mov"><div class="medio"><b>${S(c.monto)}</b><div class="s">${fecha(c.fecha)} · ${esc(nombreCuenta(c.cuenta))}</div></div><button style="width:auto" onclick="corregirCobro(${c.id})">Cambiar cuenta</button></div>`).join("")}` : "") +
     motivo(), true, "Ver efecto");
@@ -90,7 +90,7 @@ function datosCorreccion() {
   if (t === "corregir_gasto") return num(v.monto) > 0 ? { que: "gasto", id: d.id, estado: d.estado, motivo: v.motivo.trim(), monto: num(v.monto), clase: v.clase } : no("Revisa el monto");
   if (t === "corregir_cobro") return { que: "cobro", id: F.cobro, motivo: v.motivo.trim(), cuenta: v.cuenta };
   const gastos = [], q = {};
-  for (const g of v.gastos) {
+  for (const g of gastosEscritos()) {
     if (!(num(g.monto) > 0)) return no(`Revisa el monto del ${g.clase}`);
     gastos.push({ ...(g.id === undefined ? {} : { id: Number(g.id) }), monto: num(g.monto), clase: g.clase });
   }
