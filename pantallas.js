@@ -28,18 +28,18 @@ function tarjetaSemana() {
 const filaM = (n, v, c = "") => `<div class="fila" style="margin-top:7px"><span class="${c}">${n}</span><span class="${c}">${v}</span></div>`;
 function tarjetaHoy() {
   const casa = casaHoy(), carro = suma(CARRO_DIA, (x) => x[1]);
-  return `<div class="card alto oro"><div class="s">Hoy necesitas hacer</div><div class="n34">${S((casa?.monto || 0) + carro)}</div>
+  return `<div style="border-top:1px solid var(--b);margin-top:12px;padding-top:10px"><div class="fila"><b>Hoy necesitas hacer</b><b class="n18">${S((casa?.monto || 0) + carro)}</b></div>
     ${casa ? filaM(casa.falta ? `Casa: ${S(casa.falta)} en ${casa.dias} día${casa.dias > 1 ? "s" : ""}` : "Casa: semana completa ✓", S(casa.monto)) : ""}
     ${filaM("Carro: " + "GLP, lavado, gasolina y reserva", S(carro))}</div>`;
 }
-function tarjetaReal() {
+function tarjetaReal(pie = "") {
   const t = D.turno, ing = ingresosCarro(t, t), casa = casaHoy()?.monto || 0;
   const gastos = {};
   movs(t, t, (m) => esGasto(m) && categoria(m) === "carro" && !MANT.test(m.concepto)).forEach((m) => (gastos[m.concepto || "Carro"] = (gastos[m.concepto || "Carro"] || 0) + Number(m.salida)));
   const reserva = ing > 0 ? RESERVA : 0, real = ing - suma(Object.values(gastos), (x) => x) - reserva, dif = real - casa;
   return `<div class="card"><div class="s">Ganancia real · ${fecha(t)}</div><div class="n34 ${real < 0 ? "r" : "v"}">${S(real)}</div>
     ${filaM("Ingresos", S(ing))}${Object.entries(gastos).map(([n, v]) => filaM(esc(n), "− " + S(v), "s")).join("")}${reserva ? filaM("Reserva de mantenimiento", "− " + S(reserva), "s") : ""}
-    ${ing && casa ? `<div class="fila" style="border-top:1px solid var(--b);margin-top:9px;padding-top:9px"><b class="${dif >= 0 ? "v" : "n"}">${dif >= 0 ? "Cubre lo de casa de hoy" : "Para la casa de hoy faltan"}</b><b class="${dif >= 0 ? "v" : "n"}">${dif >= 0 ? "+ " : ""}${S(Math.abs(dif))}</b></div>` : ""}</div>`;
+    ${ing && casa ? `<div class="fila" style="border-top:1px solid var(--b);margin-top:9px;padding-top:9px"><b class="${dif >= 0 ? "v" : "n"}">${dif >= 0 ? "Cubre lo de casa de hoy" : "Para la casa de hoy faltan"}</b><b class="${dif >= 0 ? "v" : "n"}">${dif >= 0 ? "+ " : ""}${S(Math.abs(dif))}</b></div>` : ""}${pie}</div>`;
 }
 const tarjetaOrden = () => `<div class="card"><b class="tit">Si no alcanza, se paga en este orden</b>${["Comida, agua e internet", "Cuota del carro", "Colegio", "Préstamos y tarjeta"].map((n, i) => filaM(`${i + 1}. ${n}`, "")).join("")}${titular() ? '<div class="s" style="margin-top:7px">El GLP sale antes que todo: sin él no hay ingresos.</div>' : ""}</div>`;
 
@@ -97,27 +97,26 @@ function semanaTurnos() {
 }
 function inicio() {
   if (!titular()) return tarjetaSemana() + tarjetaObligaciones();
-  const t = D.turno, ing = ingresosCarro(t, t), cos = costoCarro(t, t), km = kmTrabajo(t, t), reg = D.turnos.find((x) => x.fecha === t);
+  const t = D.turno, ing = ingresosCarro(t, t), km = kmTrabajo(t, t), reg = D.turnos.find((x) => x.fecha === t);
   const sv = movs(t, t, (m) => m.tipo === "servicio");
   const bruto = suma(sv, (m) => Number(m.ganancia) + Number(m.peaje?.monto || 0));
   const porCob = suma(sv, porCobrarDe);
   const cob = Math.max(0, bruto - porCob), meta = META;
   const rojos = D.cuentas.filter((c) => Number(c.saldo) < 0).map((c) => `${c.nombre} ${S(c.saldo)}`);
   if (D.caja < 0) rojos.push(`Caja chica ${S(D.caja)}`);
-  return `${tarjetasPendientes(false)}${rojos.length ? `<div class="card rojo"><b class="r">● Saldo en negativo</b><div class="s">${rojos.map(esc).join(" · ")}</div></div>` : ""}<div class="card alto oro fila"><div><div class="s" style="font-size:12px">Meta del turno · ${fecha(t)}</div><div style="margin:8px 0"><span class="n34">${S(D.meta)}</span> <b class="s">/ S/ ${meta}</b></div>
-    <span class="chip c-oro">${D.meta >= meta ? "¡Cumplida!" : "Faltan " + S(meta - D.meta)}</span> <span class="s" style="margin-left:14px">solo tus servicios</span></div>
-    ${dona([[Math.min(D.meta, meta), "var(--o)", meta]], 84, 10, `<span class="n18">${pct(D.meta, meta)}%</span>`)}</div>
-  ${tarjetaHoy()}${tarjetaReal()}${tarjetaSemana()}
-  <div class="g2"><div class="card" onclick="ir('informes','Dinero')"><div class="fila"><span class="tit"><span class="v">${ico("bille")}</span><span class="s">Disponible</span></span>›</div><div class="n28 ${disponible() < 0 ? "r" : "v"}">${S(disponible())}</div><div class="s">Incluye caja chica ${S(D.caja)}</div></div>
-    <div class="card" onclick="abrir('metas')"><div class="fila"><span class="tit"><span class="o">${ico("candado")}</span><span class="s">Ahorro</span></span>›</div><div class="n28 o">${S(saldo("ahorro_comun"))}</div><div class="s">Separado para tus metas</div></div></div>
-  <div class="card alto"><div class="tit">${ico("carro", 24)} CARRO · turno ${reg?.cerrado ? "cerrado" : "abierto"}</div>
-    <div class="g3 centro" style="margin-top:10px"><div><div class="s">Ingresos</div><div class="n28">${S(ing)}</div></div><div><div class="s">Costos</div><div class="n28 r">${S(cos)}</div></div><div><div class="s">Utilidad</div><div class="n28 ${ing < cos ? "r" : "v"}">${S(ing - cos)}</div></div></div>
-    <div class="via"><i style="width:${pct(ing - cos, ing)}%;background:var(--v)"></i><i style="width:${ing ? pct(cos, ing) : 0}%;background:var(--r)"></i></div>
-    <div class="fila x"><b class="${cos > ing ? "r" : "v"}">${ing ? (cos > ing ? pctReal(ing - cos, ing) + "%: los costos superan lo ganado" : pctReal(ing - cos, ing) + "% queda como utilidad") : cos ? "Solo costos, sin ingresos" : "Aún sin ingresos"}</b><span class="r">${ing ? pctReal(cos, ing) + "% costos" : ""}</span></div>
-    <div class="fila" style="margin:9px 0"><span class="tit"><span class="a">${ico("ruta", 18)}</span>${km ? `${N(km)} km · S/ ${(ing / km).toFixed(2)}/km` : "Falta el kilometraje"}</span><span class="chip c-caja">Caja libre ${S(D.caja)} de 30</span></div>
-    <button onclick="abrir('turno')">${reg?.km_inicio != null && !reg.cerrado ? "Cerrar turno" : reg?.cerrado ? "Corregir kilometraje" : "Abrir turno"}</button></div>
+  const abierto = reg?.km_inicio != null && !reg.cerrado;
+  const turno = `<div class="card alto oro"><div class="fila"><span class="tit">${ico("carro", 22)} Turno ${fecha(t)}</span><span class="s">${reg?.cerrado ? "cerrado" : abierto ? "en curso" : "sin abrir"}</span></div>
+    <button class="${abierto || reg?.cerrado ? "" : "p"}" style="margin-top:10px" onclick="abrir('turno')">${abierto ? "Cerrar turno" : reg?.cerrado ? "Corregir kilometraje" : "Abrir turno"}</button>
+    <div class="fila" style="margin-top:12px"><div><div class="s">Meta del turno</div><div style="margin:6px 0"><span class="n34">${S(D.meta)}</span> <b class="s">/ S/ ${meta}</b></div><span class="chip c-oro">${D.meta >= meta ? "¡Cumplida!" : "Faltan " + S(meta - D.meta)}</span></div>
+    ${dona([[Math.min(D.meta, meta), "var(--o)", meta]], 84, 10, `<span class="n18">${pct(D.meta, meta)}%</span>`)}</div>${tarjetaHoy()}</div>`;
+  const kmLinea = `<div class="fila" style="margin-top:10px"><span class="tit"><span class="a">${ico("ruta", 18)}</span>${km ? `${N(km)} km · S/ ${(ing / km).toFixed(2)}/km` : "Falta el kilometraje"}</span><span class="chip c-caja">Caja libre ${S(D.caja)} de 30</span></div>`;
+  return `${tarjetasPendientes(false)}${rojos.length ? `<div class="card rojo"><b class="r">● Saldo en negativo</b><div class="s">${rojos.map(esc).join(" · ")}</div></div>` : ""}${turno}
+  ${tarjetaReal(kmLinea)}
   <div class="card alto"><div class="fila"><b class="tit">Cobranza del turno</b><b class="v x">${pct(cob, bruto)}% cobrado</b></div>${via(pct(cob, bruto))}
     <div class="fila" style="margin-top:8px"><span><span class="punto" style="background:var(--v)"></span> Cobrado ${S(cob)}</span><b class="n">○ Por cobrar ${S(porCob)}</b><span class="s">${saldo("uber") > 0 ? "Uber: " + fecha(depositoUber()) + " ›" : ""}</span></div></div>
+  ${tarjetaSemana()}
+  <div class="g2"><div class="card" onclick="ir('informes','Dinero')"><div class="fila"><span class="tit"><span class="v">${ico("bille")}</span><span class="s">Disponible</span></span>›</div><div class="n28 ${disponible() < 0 ? "r" : "v"}">${S(disponible())}</div><div class="s">Incluye caja chica ${S(D.caja)}</div></div>
+    <div class="card" onclick="abrir('metas')"><div class="fila"><span class="tit"><span class="o">${ico("candado")}</span><span class="s">Ahorro</span></span>›</div><div class="n28 o">${S(saldo("ahorro_comun"))}</div><div class="s">Separado para tus metas</div></div></div>
   ${tarjetaObligaciones()}${semanaTurnos()}${estadoCorreo()}`;
 }
 
