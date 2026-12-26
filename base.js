@@ -48,8 +48,9 @@ const depositoUber = () => mas(lunes(), 7);
 const entregas = (desde) => suma(movs(desde, "9999", (m) => m.tipo === "transferencia" && (m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m > 0) && !(m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m < 0)), (m) => m.salida);
 const inicioMes = () => D.hoy.slice(0, 8) + "01";
 const META = 275; // meta diaria de servicios
-// lo que hace falta cada día trabajado (6 por semana)
-const DIARIO = [["Joselyn: S/ 1,000 por semana", 167, "--n"], ["GLP", 50, "--a"], ["Lavado", 25, "--m"], ["Mantenimiento", 23, "--r"], ["Gasolina", 8, "--o"]];
+// gastos del carro por día trabajado (mantenimiento: reserva sobre S/ 600 al mes)
+const CARRO_DIA = [["GLP", 50], ["Lavado", 25], ["Gasolina", 8], ["Reserva de mantenimiento", 23]];
+const RESERVA = 23, MANT = /manten|aceite|llanta|mec[aá]nic|soat|revisi[oó]n/i;
 
 // obligaciones con su vencimiento
 function obligaciones() {
@@ -73,6 +74,7 @@ const ICONOS = {
   home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 15l2 2 4-4"/>',
   chart: '<path d="M6 19v-6M12 19V5M18 19v-9" stroke-width="4"/>', carro: '<path fill="currentColor" stroke="none" d="M5 11l2-5h10l2 5 2 1v6h-2v2h-3v-2H8v2H5v-2H3v-6zM7 11h10l-1.3-3.4H8.3zM7 13a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm10 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>',
   bille: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M15 12.5h2"/>', candado: '<rect x="5" y="11" width="14" height="10" rx="3" fill="currentColor"/><path d="M8 11V7a4 4 0 018 0"/>',
+  pulso: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
   campana: '<path fill="currentColor" d="M6 17v-6a6 6 0 0112 0v6l2 1H4zM10 21h4"/>', ruta: '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h5V5h5"/>',
 };
 const ico = (n, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n]}</svg>`;
