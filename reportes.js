@@ -164,8 +164,14 @@ const kmActual = () => Math.max(Number(D.config.carro_km || 0), ...D.turnos.map(
 function tarjetaKmDia() {
   const l = D.turnos.filter((t) => t.km_fin != null && t.km_fin > t.km_inicio).slice(-30).map((t) => ({ f: t.fecha, km: t.km_fin - t.km_inicio }));
   const km = l.map((x) => x.km), max = Math.max(1, ...km);
+  const prom = (a) => (a.length ? Math.round(suma(a, (x) => x.km) / a.length) : 0), finde = (x) => [0, 6].includes(dia(x.f).getUTCDay());
+  // fin de semana = sábado y domingo; cada grupo con su ganancia real a ese kilometraje
+  const grupos = [["Entre semana", l.filter((x) => !finde(x))], ["Fin de semana", l.filter(finde)]].map(([n, a]) => {
+    const k = prom(a); return `<div class="fila" style="margin-top:10px"><span><b>${n}</b><div class="s">${a.length ? N(k) + " km en promedio · " + a.length + (a.length === 1 ? " día" : " días") : "aún sin días medidos"}</div></span><b class="v">${a.length ? S(Math.round(META - costoDia(k).total)) : "—"}</b></div>`; }).join("");
+  const porDia = [4, 5, 6, 0, 1, 2, 3].map((n) => [["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][n], l.filter((x) => dia(x.f).getUTCDay() === n)]);
   return `<div class="card"><div class="fila"><b class="tit">Km por día · en estudio</b><span class="s">${l.length} ${l.length === 1 ? "día medido" : "días medidos"}</span></div>
     ${l.length ? `<div class="g3 centro" style="margin-top:10px">${[["Mínimo", Math.min(...km)], ["Promedio", Math.round(suma(km, (x) => x) / km.length)], ["Máximo", Math.max(...km)]].map(([n, v]) => `<div><div class="s">${n}</div><b class="n18">${N(v)}</b></div>`).join("")}</div>
-    ${l.slice(-7).map((x) => `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="s" style="width:56px">${fecha(x.f)}</span><div style="flex:1">${via(pct(x.km, max), "var(--a)")}</div><b class="der" style="width:56px">${N(x.km)}</b></div>`).join("")}` : ""}
+    <div style="border-top:1px solid var(--b);margin-top:12px"><div class="s" style="margin-top:8px">Ganancia real con la meta de S/ ${META}</div>${grupos}</div>
+    <div style="border-top:1px solid var(--b);margin-top:12px;padding-top:4px">${porDia.map(([n, a]) => `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="s" style="width:70px">${n}</span><div style="flex:1">${via(pct(prom(a), max), "var(--a)")}</div><b class="der" style="width:56px">${a.length ? N(prom(a)) : "—"}</b></div>`).join("")}</div>` : ""}
     <div class="s" style="margin-top:10px">${l.length >= 5 ? "Los cálculos ya usan tu promedio medido." : `Anota el km al abrir y al cerrar turno. Desde 5 días medidos se usa tu promedio; por ahora es un supuesto de ${datosCarro().kmDia} km.`}</div></div>`;
 }
