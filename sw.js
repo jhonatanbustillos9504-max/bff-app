@@ -1,6 +1,6 @@
 // Guarda la app en el celular para abrir al instante. Se renueva por detrás: lo nuevo se ve en la siguiente apertura.
 const C = "bff-v1";
-const F = ["index.html", "estilo.css", "base.js", "acceso.js", "pantallas.js", "cajones.js", "manifest.webmanifest", "icono.png", "icono512.png"];
+const F = ["index.html", "estilo.css", "base.js", "acceso.js", "pantallas.js", "editar.js", "cajones.js", "manifest.webmanifest", "icono.png", "icono512.png"];
 // primero se baja todo y recién después se reemplaza, para no mezclar versiones
 async function actualizar() {
   const r = await Promise.all(F.map((f) => fetch(f, { cache: "reload" })));

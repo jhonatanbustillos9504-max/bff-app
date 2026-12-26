@@ -98,18 +98,60 @@ const borrarTodo = () => { olvidar(); estado(); D = null; for (const s of ["#vis
 const estado = (t) => { const e = $("#estado"); e.textContent = t || ""; e.hidden = !t; };
 // cambia en cada pedido: así una consulta automática que llega tarde no pisa algo recién guardado
 let pedidos = 0;
-async function llamar(accion, datos, idem) {
+// Envíos que escriben dinero: se anotan antes de salir y se borran solo cuando el servidor responde.
+const ESCRIBE = ["servicio", "mover", "pagar", "corregir"];
+const pendiente = () => { try { return JSON.parse(localStorage.getItem("bff_pendiente")); } catch { return null; } };
+const anotarPendiente = (p) => { try { p ? localStorage.setItem("bff_pendiente", JSON.stringify(p)) : localStorage.removeItem("bff_pendiente"); } catch {} };
+const SIN_CONFIRMAR = "No se confirmó. Usa «Reintentar»: no se duplica.";
+async function llamar(accion, datos, idem, vista) {
   pedidos++;
   if (!enTelegram() && !equipo()) await pedirIngreso();
   const quien = enTelegram() ? { initData: tg.initData } : { equipo: equipo() };
-  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...quien, accion, datos, idem }) });
-  const j = await r.json();
+  const guarda = !vista && idem && ESCRIBE.includes(accion);
+  if (guarda) {
+    const p = pendiente();
+    if (p && p.idem !== idem) { pintarPendiente(); throw new Error("Primero reintenta o descarta el envío sin confirmar"); }
+    anotarPendiente({ accion, datos, idem, rol: D?.rol ?? p?.rol });
+  }
+  let r, j;
+  try {
+    r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...quien, ...(vista ? { accion: "vista", datos: { accion, datos } } : { accion, datos }), idem }) });
+    j = await r.json();
+  } catch {
+    if (guarda) pintarPendiente();
+    throw new Error(guarda ? SIN_CONFIRMAR : "Sin conexión");
+  }
   pedidos++;
   // celular desconectado: pide un código nuevo y repite la misma operación, con el mismo identificador
   if (r.status === 403 || (r.status === 401 && j.desconectado)) borrarTodo();
-  if (r.status === 401 && j.desconectado) { guardarEquipo(""); await pedirIngreso(); return llamar(accion, datos, idem); }
-  if (!r.ok) throw new Error(j.error);
+  if (r.status === 401 && j.desconectado) { guardarEquipo(""); await pedirIngreso(); return llamar(accion, datos, idem, vista); }
+  if (!r.ok) {
+    // «No se pudo completar» puede llegar después de haber guardado: se conserva para reintentar
+    const dudoso = r.status >= 500 || j.error === "No se pudo completar.";
+    if (guarda && !dudoso) anotarPendiente(null);
+    if (guarda) pintarPendiente();
+    throw new Error(guarda && dudoso ? SIN_CONFIRMAR : j.error);
+  }
+  if (guarda) { anotarPendiente(null); pintarPendiente(); }
   if (j.movimientos) { D = j; pintar(); recordar(); estado(); }
   return j;
+}
+const QUE = { servicio: "Servicio", mover: "Movimiento", pagar: "Pago", corregir: "Corrección" };
+function pintarPendiente() {
+  let e = $("#pendiente");
+  const p = pendiente();
+  if (!p || !D || p.rol !== D.rol) return e?.remove();
+  if (!e) { e = document.createElement("div"); e.id = "pendiente"; document.body.appendChild(e); }
+  const m = p.datos?.ganancia ?? p.datos?.monto;
+  e.innerHTML = `<b>Envío sin confirmar</b><div class="s">${QUE[p.accion]}${m ? " · " + S(m) : ""}</div><div class="g2"><button onclick="descartarPendiente()">Descartar</button><button class="p" onclick="reintentarPendiente()">Reintentar</button></div>`;
+}
+async function reintentarPendiente() {
+  const p = pendiente();
+  if (!p) return pintarPendiente();
+  try { await llamar(p.accion, p.datos, p.idem); cerrar(); aviso("Guardado ✓"); } catch (e) { aviso(e.message, true); }
+}
+function descartarPendiente() {
+  if (!confirm("Si llegó a guardarse, seguirá en Movimientos. Revisa antes de volver a anotarlo. ¿Descartar?")) return;
+  anotarPendiente(null); pintarPendiente();
 }
 function ir(t, s) { tab = t; if (s) sub = s; pintar(); scrollTo(0, 0); }
