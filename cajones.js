@@ -13,23 +13,22 @@ function abrir(tipo, ini = {}) {
 const cerrar = () => ($("#velo").style.display = "none");
 const chips = (k, t, ops) => `<label>${t}</label><div class="chips">${ops.map(([v, n]) => `<button class="${String(F.v[k]) === String(v) ? "on" : ""}" onclick="F.v['${k}']='${v}';dibujar()">${esc(n)}</button>`).join("")}</div>`;
 const campo = (k, t, tipo = "decimal") => `<label>${t}</label><input data-k="${k}" ${tipo === "date" ? 'type="date"' : tipo === "decimal" ? 'inputmode="decimal"' : ""} value="${esc(F.v[k])}" oninput="F.v['${k}']=this.value;pintarTotal()">`;
-// Peajes y parqueos de la carrera: varios, a un toque. Los montos son los que más se pagan.
-const PEAJES = [6.3, 7.5, 13.6], PARQUEO = 6.3;
+// Peajes y parqueos de la carrera: varios, y el monto de cada uno lo escribe él.
 const libres = () => (D.sueltos || []).filter((p) => !F.v.gastos.some((g) => String(g.id) === String(p.id)));
-function agregarGasto(clase, monto, id) { F.v.gastos.push({ clase, monto: monto === "" ? "" : Number(monto).toFixed(2), id, otro: monto === "" }); dibujar(); if (monto === "") $("#cajon").querySelector(`[data-g="${F.v.gastos.length - 1}"]`)?.focus(); }
+function agregarGasto(clase, monto = "", id) { F.v.gastos.push({ clase, monto: monto === "" ? "" : Number(monto).toFixed(2), id }); dibujar(); if (monto === "") $("#cajon").querySelector(`[data-g="${F.v.gastos.length - 1}"]`)?.focus(); }
 function quitarGasto(i) { F.v.gastos.splice(i, 1); dibujar(); }
 const nombreGasto = (g) => (g.clase === "peaje" ? "Peaje" : "Parqueo / aeropuerto");
 const gastosValidos = () => F.v.gastos.filter((g) => num(g.monto) > 0);
 function totalServicio() { return (num(F.v.ganancia) || 0) + suma(gastosValidos(), (g) => num(g.monto)); }
-function pintarTotal() { const e = $("#total"); if (e) e.textContent = S(totalServicio()); }
+const tituloPeajes = () => { const l = gastosValidos().filter((g) => g.clase === "peaje"); return l.length ? `Peajes (${l.length}) · ${S(suma(l, (g) => num(g.monto)))}` : "Peajes y parqueo"; };
+function pintarTotal() { const e = $("#total"); if (e) e.textContent = S(totalServicio()); const h = $("#peajes"); if (h) h.textContent = tituloPeajes(); }
 function listaGastos(editando) {
-  const lista = F.v.gastos, n = lista.filter((g) => g.clase === "peaje").length;
+  const lista = F.v.gastos;
   const entrada = (g, i) => `<input data-g="${i}" inputmode="decimal" placeholder="Monto" style="width:96px;padding:6px 8px" value="${esc(g.monto)}" oninput="F.v.gastos[${i}].monto=this.value;pintarTotal()">`;
-  const filas = lista.map((g, i) => `<div class="fila linea"><span>${nombreGasto(g)}${g.actual === undefined && g.id !== undefined ? ' <span class="s">anotado</span>' : ""}</span><span class="fila">${g.bloqueado ? `<b>${S(g.monto)}</b><span class="s">ya devuelto</span>` : (g.id === undefined && g.otro) || (editando && g.actual !== undefined) ? entrada(g, i) : `<b>${S(g.monto)}</b>`}${g.bloqueado ? "" : `<button class="quitar r" aria-label="Quitar" onclick="quitarGasto(${i})">×</button>`}</span></div>`).join("");
+  const filas = lista.map((g, i) => `<div class="fila linea"><span>${nombreGasto(g)}${g.actual === undefined && g.id !== undefined ? ' <span class="s">anotado</span>' : ""}</span><span class="fila">${g.bloqueado ? `<b>${S(g.monto)}</b><span class="s">ya devuelto</span>` : g.id === undefined || (editando && g.actual !== undefined) ? entrada(g, i) : `<b>${S(g.monto)}</b>`}${g.bloqueado ? "" : `<button class="quitar r" aria-label="Quitar" onclick="quitarGasto(${i})">×</button>`}</span></div>`).join("");
   const boton = (t, js) => `<button onclick="${js}">${t}</button>`;
   const anotados = libres().map((p) => boton(`${p.clase} anotado ${S(p.monto)} · ${fecha(p.turno)}`, `agregarGasto('${p.clase}',${Number(p.monto)},${p.id})`)).join("");
-  const peajes = PEAJES.map((m, i) => boton(`+ ${!n && !i ? "Peaje " : ""}${m.toFixed(2)}`, `agregarGasto('peaje',${m})`)).join("");
-  return `<label>Peajes${n ? ` (${n}) · ${S(suma(gastosValidos().filter((g) => g.clase === "peaje"), (g) => num(g.monto)))}` : " <span class=\"s\">(un toque por cada uno)</span>"}</label>${filas}<div class="chips">${peajes}${boton("Otro monto", "agregarGasto('peaje','')")}${boton(`+ Parqueo ${PARQUEO.toFixed(2)}`, `agregarGasto('parqueo',${PARQUEO})`)}${boton("Otro parqueo", "agregarGasto('parqueo','')")}${anotados}</div>`;
+  return `<label id="peajes">${tituloPeajes()}</label>${filas}<div class="chips">${boton("+ Peaje", "agregarGasto('peaje')")}${boton("+ Parqueo", "agregarGasto('parqueo')")}${anotados}</div>`;
 }
 // la última app y cuenta usadas quedan marcadas para la siguiente carrera
 const preferido = () => { try { const p = JSON.parse(localStorage.getItem("bff_pref")); return p && APPS[p.app] ? p : {}; } catch { return {}; } };
