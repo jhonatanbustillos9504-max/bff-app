@@ -53,3 +53,7 @@ body{padding-top:calc(16px + env(safe-area-inset-top))}
 
 #estado{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:20px;background:#26324f;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;z-index:3;pointer-events:none}
 #estado[hidden]{display:none}
+
+/* iPhone instalada: si la pestaña es corta, iOS encoge la pantalla y la barra sube. Así siempre ocupa todo el alto. */
+html{background:var(--f)}
+@media (display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
