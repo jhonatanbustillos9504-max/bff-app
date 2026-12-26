@@ -47,6 +47,9 @@ const lunes = () => { const d = dia(D.turno); return mas(D.turno, -((d.getUTCDay
 const depositoUber = () => mas(lunes(), 7);
 const entregas = (desde) => suma(movs(desde, "9999", (m) => m.tipo === "transferencia" && (m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m > 0) && !(m.lineas || []).some((l) => HOGAR.includes(l.c) && l.m < 0)), (m) => m.salida);
 const inicioMes = () => D.hoy.slice(0, 8) + "01";
+const META = 275; // meta diaria de servicios
+// lo que hace falta cada día trabajado (6 por semana)
+const DIARIO = [["Joselyn: S/ 1,000 por semana", 167, "--n"], ["GLP", 50, "--a"], ["Lavado", 25, "--m"], ["Mantenimiento", 23, "--r"], ["Gasolina", 8, "--o"]];
 
 // obligaciones con su vencimiento
 function obligaciones() {
