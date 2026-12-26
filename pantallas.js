@@ -53,7 +53,7 @@ function salud() {
     ["Casa de la semana", !hay || !w ? gris : Number(w.arrastre) > 0 && w.falta > 0 ? ["--r", "Atrasada " + S(w.falta)] : w.falta > 0 ? ["--n", "Faltan " + S(w.falta)] : ["--v", "Completa"]],
     ["Deudas vencidas", !obl.length ? gris : vencido > 0 ? ["--r", S(vencido)] : ["--v", "Ninguna"]],
     ["Pagos de 7 días", !hay || !obl.length ? gris : disp >= prox ? ["--v", "Cubiertos"] : [disp >= prox / 2 ? "--n" : "--r", "Faltan " + S(prox - disp)]],
-    ["Ahorro de emergencia", !hay ? gris : [semanas >= 4 ? "--v" : semanas >= 1 ? "--n" : "--r", `${semanas.toFixed(1)} semanas de casa`]]];
+    ["Ahorro de emergencia", !hay ? gris : [semanas >= 4 ? "--v" : semanas >= 1 ? "--n" : "--r", `${Math.round(semanas * 10) / 10} semanas de casa`]]];
   const colores = ind.map((x) => x[1][0]);
   const [estado, color] = colores.every((c) => c === "--s") ? ["Aún sin datos", "--s"] : colores.includes("--r") ? ["En riesgo", "--r"] : colores.includes("--n") ? ["Ajustada", "--n"] : ["Sana", "--v"];
   const deudas = obl.filter((f) => ["carro", "colegio", "prestamo"].includes(f.grupo));
@@ -61,7 +61,7 @@ function salud() {
   const ant = mas(inicioMes(), -1);
   return `<div class="card alto"><div style="display:flex;gap:14px;align-items:center"><span style="width:52px;height:52px;border-radius:50%;background:var(${color});flex:none"></span><div><div class="s">Salud financiera</div><div class="n28">${estado}</div></div></div>
     ${ind.map(([n, [c, t]]) => `<div class="fila" style="margin-top:12px"><span><span class="punto" style="background:var(${c});margin-right:8px"></span>${n}</span><b>${t}</b></div>`).join("")}</div>
-  <div class="card"><b class="tit">Plan de deudas</b>${deudas.map((f) => `<div style="margin-top:11px"><div class="fila"><b>${esc(f.nombre)}</b><b>${S(f.monto)}</b></div><div class="fila s"><span>Deuda total: ${f.deuda_total == null ? "por anotar" : S(f.deuda_total)}</span><span>${f.cuotas_total ? `cuota ${Number(f.cuotas_pagadas || 0)} de ${f.cuotas_total}` : "sin cuotas fijadas"}</span></div>${f.cuotas_total ? via(pct(f.cuotas_pagadas || 0, f.cuotas_total)) : ""}</div>`).join("") || vacio("Aún no hay deudas anotadas")}
+  <div class="card"><b class="tit">Plan de deudas</b>${deudas.map((f) => `<div style="margin-top:11px"><div class="fila"><b>${esc(f.nombre)}</b><b>${S(f.monto)}</b></div><div class="fila s"><span>Deuda total: ${Number(f.deuda_total) > 0 ? S(f.deuda_total) : "por anotar"}</span><span>${f.cuotas_total ? `cuota ${Number(f.cuotas_pagadas || 0)} de ${f.cuotas_total}` : "sin cuotas fijadas"}</span></div>${f.cuotas_total ? via(pct(f.cuotas_pagadas || 0, f.cuotas_total)) : ""}</div>`).join("") || vacio("Aún no hay deudas anotadas")}
     <button style="margin-top:12px" onclick="ir('pagos')">Ver pagos</button></div>
   <div class="card"><b class="tit">Pagado a deudas y colegio</b>${filaM("Este mes", S(pagado(inicioMes(), "9999")))}${filaM("Mes anterior", S(pagado(ant.slice(0, 8) + "01", ant)), "s")}</div>
   <div class="card"><div class="fila"><b class="tit">Metas y colchón</b><b class="a x" onclick="abrir('metas')">Editar</b></div>${filaM("Guardado", S(ahorro))}${Number(D.config.meta_ahorro) > 0 ? filaM("Meta", S(D.config.meta_ahorro)) + via(Math.min(100, pct(ahorro, D.config.meta_ahorro))) : filaM("Meta", "sin fijar", "s")}</div>`;
