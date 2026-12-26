@@ -1,4 +1,22 @@
 let F;
+// "Mis saldos": lo que tiene hoy en cada cuenta; la app registra solo la diferencia.
+const BLOQUES = [["Tus cuentas", ["bbva", "bcp", "interbank", "yape", "efectivo", "uber"]], ["Casa y Joselyn", ["fondo", "ahorro_comun", "joselyn", "sip"]]];
+const formSaldos = () => '<p class="s" style="margin-top:6px">Escribe lo que ves hoy en tu banco. Lo que dejes vacío no cambia.</p>' + BLOQUES.map(([titulo, codigos]) =>
+  `<b class="tit" style="display:block;margin-top:14px">${titulo}</b>` + codigos.map((c) => { const x = D.cuentas.find((q) => q.codigo === c); return x ? `<label>${esc(x.nombre)} · la app dice <b>${S(x.saldo)}</b></label><input data-k="s_${c}" inputmode="decimal" placeholder="Sin cambio" value="${esc(F.v["s_" + c])}" oninput="F.v['s_${c}']=this.value">` : ""; }).join("")).join("");
+async function guardarSaldos() {
+  const saldos = {}, lineas = [];
+  for (const c of D.cuentas) {
+    const t = String(F.v["s_" + c.codigo] ?? "").trim();
+    if (!t) continue;
+    const n = num(t);
+    if (!(n >= 0)) return aviso(`Revisa el monto de ${c.nombre}`, true);
+    if (n === Number(c.saldo)) continue;
+    saldos[c.codigo] = String(n); lineas.push(`${c.nombre}: ${S(c.saldo)} → ${S(n)}`);
+  }
+  if (!lineas.length) return aviso("No hay cambios", true);
+  if (!confirm(`¿Guardar estos saldos?\n\n${lineas.join("\n")}`)) return;
+  await enviar("saldos", { saldos });
+}
 const cuentasTodas = () => D.cuentas.filter((c) => c.codigo !== "por_cobrar").map((c) => [c.codigo, c.nombre]);
 const llave = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 function abrir(tipo, ini = {}) {
@@ -71,6 +89,7 @@ function dibujar() {
     return marco(m.concepto || m.tipo.replace("_", " "), `${dep}<div class="card" style="margin-top:12px">${filaMov(m).replace(/onclick="[^"]*"/, "")}</div>${cambios ? `<p class="s">¿El peaje de este viaje era otro?</p><div style="display:grid;gap:8px">${cambios}</div>` : ""}${extraDetalle(m)}${titular() || m.autor === "pareja" ? `<button style="color:var(--r)" onclick="anular(${m.id})">Anular este movimiento</button>` : ""}`, false);
   }
   if (t === "correo") return dibujarCorreo();
+  if (t === "saldos") return marco("Mis saldos", formSaldos());
   if (t === "avisos") return marco("Avisos", [...proximas().map((f) => `<div class="mov"><div class="medio"><b>${esc(f.nombre)}</b><div class="s">${f.texto}</div></div><b>${S(f.falta)}</b></div>`), ...D.pendientes.map((p) => `<div class="mov"><div class="medio"><b>Por cobrar · ${esc(p.concepto)}</b><div class="s">${fecha(p.turno)}</div></div><b class="n">${S(p.debe)}</b></div>`)].join("") || vacio("Todo al día ✓"), false);
   if (t === "historial") return marco("Historial pagado", movs("0", "9999", (m) => m.grupo).map(filaMov).join("") || vacio("Aún no hay pagos."), false);
   if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["incentivo", "Promoción / bono"], ["peaje", "Peaje o parqueo (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
@@ -115,6 +134,7 @@ const opc = (x) => (String(x ?? "").trim() === "" ? null : num(x));
 async function guardar() {
   const v = F.v, t = F.tipo;
   if (CORRIGE.includes(t)) return guardarCorreccion();
+  if (t === "saldos") return guardarSaldos();
   let accion = "mover", d;
   if (t === "servicio") {
     const directo = v.app === "uber" && v.donde !== "uber";
