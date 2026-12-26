@@ -7,20 +7,27 @@ const BUSQUEDAS = [
   'from:uber@uber.com subject:"ganancias semanales" newer_than:10d',
 ];
 function leer() {
-  const correos = [];
+  // recuerda lo ya enviado, para revisar cada minuto sin releer los mismos correos
+  const memoria = PropertiesService.getScriptProperties();
+  const vistos = JSON.parse(memoria.getProperty("vistos") || "[]"), correos = [], ids = [];
   BUSQUEDAS.forEach((q) => GmailApp.search(q, 0, 30).forEach((hilo) => hilo.getMessages().forEach((m) => {
+    const id = m.getId();
+    if (vistos.indexOf(id) >= 0 || correos.length >= 50) return;
     const de = m.getFrom(), texto = m.getPlainBody().slice(0, 20000);
     // del banco solo salen peajes y parqueos: tus otros consumos no se envían
-    if (/uber@uber\\.com/i.test(de) || /Comercio:[\\s\\S]{0,80}(PEAJE|CASETA|APPARKA)/i.test(texto)) correos.push({ de, asunto: m.getSubject(), texto });
+    if (/uber@uber\\.com/i.test(de) || /Comercio:[\\s\\S]{0,80}(PEAJE|CASETA|APPARKA)/i.test(texto)) { correos.push({ de, asunto: m.getSubject(), texto }); ids.push(id); }
+    else vistos.push(id);
   })));
-  for (let i = 0; i < correos.length; i += 50) {
-    UrlFetchApp.fetch(URL_BFF, { method: "post", contentType: "application/json",
-      payload: JSON.stringify({ accion: "correo", llave: LLAVE, correos: correos.slice(i, i + 50) }) });
-  }
+  // se envía aunque no haya nada nuevo: así la app muestra a qué hora revisó
+  const r = UrlFetchApp.fetch(URL_BFF, { method: "post", contentType: "application/json",
+    payload: JSON.stringify({ accion: "correo", llave: LLAVE, correos }) });
+  const hechos = JSON.parse(r.getContentText()).hechos || [];
+  ids.forEach((id, i) => { if (hechos[i] && hechos[i] !== "error") vistos.push(id); });
+  memoria.setProperty("vistos", JSON.stringify(vistos.slice(-300)));
 }
 function instalar() {
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger("leer").timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger("leer").timeBased().everyMinutes(1).create();
   leer();
 }`;
 const extras = () => (titular() && D.extras) || { reservas: [], avisos: [], uber: [] };
