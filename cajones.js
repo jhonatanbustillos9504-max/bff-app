@@ -95,7 +95,7 @@ function dibujar() {
   if (t === "mas") return marco("Otras acciones", `<div style="display:grid;gap:8px;margin-top:12px">${(titular() ? [["incentivo", "Promoción / bono"], ["peaje", "Peaje o parqueo (caja chica)"], ["ingreso", "Ingreso"], ["transferencia", "Transferir / depósito Uber"], ["saldo_inicial", "Saldo inicial"]] : [["ingreso", "Ingreso"], ["transferencia", "Transferir"]]).map(([k, n]) => `<button onclick="abrir('${k}')">${n}</button>`).join("")}</div>`, false);
   if (t === "excel") return marco("Descargar en Excel", `<div style="display:grid;gap:8px;margin-top:12px">${[["mes", "Este mes"], ["anterior", "Mes anterior"], ["anio", "Este año"], ["todo", "Todo"]].map(([k, n]) => `<button onclick="excel('${k}')">${n}</button>`).join("")}</div>`, false);
   let h = "";
-  const T = { servicio: "Nuevo servicio", gasto: "Nuevo gasto", cobro: "Cobrar", peaje: "Peaje o parqueo (caja chica)", ingreso: "Ingreso", transferencia: "Transferir", entregar: "Entregar a Joselyn", saldo_inicial: "Saldo inicial", incentivo: "Promoción / bono", turno: "Kilometraje del turno", carro: "Datos del carro", metas: "Mis metas", obligacion: F.v.id ? "Editar obligación" : "Nueva obligación", pagar: "Pagar " + (D.fijos.find((x) => x.id === F.id)?.nombre || "") };
+  const T = { servicio: "Nuevo servicio", gasto: "Nuevo gasto", cobro: "Cobrar", peaje: "Peaje o parqueo (caja chica)", ingreso: "Ingreso", transferencia: "Transferir", entregar: "Entregar a Joselyn", saldo_inicial: "Saldo inicial", incentivo: "Promoción / bono", turno: "Kilometraje del turno", carro: "Datos del carro", carro2: "Datos del carro", metas: "Mis metas", obligacion: F.v.id ? "Editar obligación" : "Nueva obligación", pagar: "Pagar " + (D.fijos.find((x) => x.id === F.id)?.nombre || "") };
   if (t === "servicio") {
     const donde = F.v.app === "corporativo" ? [] : ["yape", "efectivo", "bbva", "bcp", "interbank", ...(F.v.app === "uber" ? ["uber"] : [])];
     if (!donde.includes(F.v.donde)) F.v.donde = donde.includes("uber") ? "uber" : "efectivo";
@@ -112,6 +112,7 @@ function dibujar() {
     h = D.pendientes.length ? chips("servicio", "¿Cuál te pagaron?", D.pendientes.map((p) => [p.id, `${fecha(p.turno)} · ${S(p.debe)}`])) + campo("monto", "Cuánto (vacío = todo)") + chips("destino", "¿A qué cuenta?", cuentasTodas().filter(([c]) => c !== "uber")) : vacio("No tienes nada por cobrar.");
     if (!D.pendientes.length) return marco(T[t], h, false);
   } else if (t === "turno") h = campo("inicio", "Km al empezar") + campo("fin", "Km al terminar (vacío si sigue abierto)");
+  else if (t === "carro2") h = campo("carro_compra", "Cuánto costó el carro (S/)") + campo("carro_valor", "Cuánto vale hoy (S/)") + campo("carro_soat", "SOAT al año (S/)") + campo("carro_km_dia", "Km en un día normal") + campo("carro_km", "Kilometraje actual");
   else if (t === "carro") h = campo("aceite_ultimo", "Km del último cambio de aceite") + campo("aceite_proximo", "Km del próximo cambio") + campo("soat", "Vence el SOAT", "date") + campo("revision", "Vence la revisión técnica", "date");
   else if (t === "metas") h = titular() ? campo("meta_ahorro", "Meta de ahorro (S/)") + campo("meta_semanal", "Meta semanal para Joselyn (S/)") : vacio("Solo el titular cambia las metas.");
   else if (t === "obligacion") {
@@ -145,9 +146,9 @@ async function guardar() {
   } else if (t === "turno") {
     d = { inicio: num(v.inicio), fin: opc(v.fin) }; accion = "km";
     if (!(d.inicio >= 0) || Number.isNaN(d.fin) || (d.fin !== null && d.fin < d.inicio)) return aviso("Revisa los kilómetros", true);
-  } else if (t === "carro" || t === "metas") {
+  } else if (t === "carro" || t === "carro2" || t === "metas") {
     accion = "ajustes";
-    d = (t === "carro" ? ["aceite_ultimo", "aceite_proximo", "soat", "revision"] : ["meta_ahorro", "meta_semanal"]).filter((k) => v[k]).map((k) => [k, String(v[k]).trim()]);
+    d = (t === "carro2" ? ["carro_compra", "carro_valor", "carro_soat", "carro_km_dia", "carro_km"] : t === "carro" ? ["aceite_ultimo", "aceite_proximo", "soat", "revision"] : ["meta_ahorro", "meta_semanal"]).filter((k) => v[k]).map((k) => [k, String(v[k]).trim()]);
   } else if (t === "obligacion") {
     accion = "obligacion";
     d = { id: v.id ?? null, nombre: v.nombre, monto: num(v.monto), frecuencia: v.frecuencia, dia: opc(v.dia), grupo: v.grupo, total: opc(v.cuotas_total), pagadas: opc(v.cuotas_pagadas), capital: opc(v.capital) };

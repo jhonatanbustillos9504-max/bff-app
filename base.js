@@ -1,6 +1,6 @@
 const API = "https://rulgcjkhdonlmffbozsi.supabase.co/functions/v1/app";
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand(); tg?.setHeaderColor?.("#0a1020"); tg?.setBackgroundColor?.("#0a1020");
-let D, tab = "inicio", sub = "Resumen", filtro = "Todos", periodo = "Turno actual", buscar = "", flujo = "Personal";
+let D, tab = "inicio", sub = "Reportes", filtro = "Todos", periodo = "Turno actual", buscar = "", flujo = "Personal";
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // sin decimales cuando el monto es entero, como en el diseño

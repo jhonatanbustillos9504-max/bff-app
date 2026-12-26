@@ -191,9 +191,9 @@ function pagos() {
 }
 // ---------- INFORMES ----------
 function informes() {
-  const tabs = titular() ? ["Resumen", "Gastos", "Dinero", "Carro"] : ["Resumen", "Gastos", "Carro"];
+  const tabs = titular() ? ["Reportes", "Resumen", "Gastos", "Dinero", "Carro"] : ["Resumen", "Gastos", "Carro"];
   if (!tabs.includes(sub)) sub = "Resumen";
-  return `<div class="pest" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map((t) => `<button class="${t === sub ? "on" : ""}" onclick="ir('informes','${t}')">${t}</button>`).join("")}</div>` + { Resumen: infResumen, Gastos: infGastos, Dinero: infDinero, Carro: infCarro }[sub]() + (titular() && sub === "Resumen" ? tarjetasPendientes(true) : "");
+  return `<div class="pest" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map((t) => `<button class="${t === sub ? "on" : ""}" onclick="ir('informes','${t}')">${t}</button>`).join("")}</div>` + { Reportes: infReportes, Resumen: infResumen, Gastos: infGastos, Dinero: infDinero, Carro: infCarro }[sub]() + (titular() && sub === "Resumen" ? tarjetasPendientes(true) : "");
 }
 function infResumen() {
   if (!titular()) return tarjetaSemana() + tarjetaObligaciones() + `<button onclick="excel()">Descargar en Excel</button>`;
@@ -260,18 +260,19 @@ function infDinero() {
     <div style="display:flex;gap:10px;margin-top:14px">${pasos.map(([n, v, c, a, b]) => `<div class="centro" style="flex:1"><div style="height:140px;position:relative"><b class="x" style="position:absolute;left:0;right:0;bottom:${(Math.max(0, b) / max) * 118 + 3}px">${n !== "Inicio" && n !== "Hoy" && v > 0 ? "+" : ""}${N(v)}</b><span style="position:absolute;left:8%;right:8%;bottom:${(Math.max(0, a) / max) * 118}px;height:${(Math.max(0, b - Math.max(0, a)) / max) * 118 + 2}px;background:${c};border-radius:6px"></span></div><div class="s x" style="margin-top:6px">${n}</div></div>`).join("")}</div></div>`;
 }
 function infCarro() {
+  if (!titular()) return carroPareja();
   const ini = inicioMes(), ing = ingresosCarro(ini, "9999"), cos = costoCarro(ini, "9999"), kt = kmTrabajo(ini, "9999"), kp = kmPersonal(ini, "9999"), km = kt + kp;
   const glp = suma(movs(ini, "9999", (m) => esGasto(m) && /glp|gasolina/i.test(m.concepto)), (m) => m.salida);
   const [a, m] = D.hoy.split("-").map(Number);
   const meses = [3, 2, 1, 0].map((i) => { const d = iso(new Date(Date.UTC(a, m - 1 - i, 1))), h = iso(new Date(Date.UTC(a, m - i, 0))); const k = kmTrabajo(d, h) + kmPersonal(d, h); return [fecha(d, { month: "short" }), k ? costoCarro(d, h) / k : null]; });
   const conDato = meses.filter((x) => x[1] !== null);
   const cuota = obligaciones().find((f) => f.grupo === "carro");
-  const kmAct = Math.max(0, ...D.turnos.map((t) => t.km_fin ?? t.km_inicio ?? 0));
+  const kmAct = kmActual();
   const au = Number(D.config.aceite_ultimo || 0), ap = Number(D.config.aceite_proximo || 0);
   const vence = (k) => (D.config[k] ? Math.round((dia(D.config[k]) - dia(D.hoy)) / 864e5) : null);
   const fila = (n, v, t, c, max) => `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span class="s" style="width:56px">${n}</span><div style="flex:1">${via(pct(v, max), c)}</div><b style="color:${c};width:58px" class="der">${km ? "S/ " + (v / km).toFixed(2) : "—"}</b><span class="s x der" style="width:56px">${S(t)}</span></div>`;
   const porVencer = [["SOAT", "soat"], ["Revisión técnica", "revision"]].filter(([, k]) => vence(k) !== null && vence(k) < 15).map(([n, k]) => `<div class="card fila rojo" ${titular() ? `onclick="abrir('carro')"` : ""}><b class="r">● ${n}</b><b class="r">${vence(k) < 0 ? "Vencido" : "vence en " + vence(k) + " días"}</b></div>`).join("");
-  return porVencer + `${titular() ? `<div class="card fila" style="background:linear-gradient(#1c3260,#14213f);justify-content:flex-start;gap:14px">${dona([[Math.min(D.meta, META), "var(--v)", META]], 46, 6, `<span class="x">${pct(D.meta, META)}%</span>`)}<div><b>Meta del turno ${fecha(D.turno)}</b><div class="s">${S(D.meta)} de S/ ${META}${D.meta < META ? " · faltan " + S(META - D.meta) : ""}</div></div></div>
+  return porVencer + tarjetaRentabilidad() + `${titular() ? `<div class="card fila" style="background:linear-gradient(#1c3260,#14213f);justify-content:flex-start;gap:14px">${dona([[Math.min(D.meta, META), "var(--v)", META]], 46, 6, `<span class="x">${pct(D.meta, META)}%</span>`)}<div><b>Meta del turno ${fecha(D.turno)}</b><div class="s">${S(D.meta)} de S/ ${META}${D.meta < META ? " · faltan " + S(META - D.meta) : ""}</div></div></div>
   <div class="card"><div class="fila"><b class="tit">Rendimiento por km</b><span class="s">${N(km)} km este mes</span></div>${fila("Ingresos", ing, ing, "var(--a)", ing)}${fila("Costos", cos, cos, "var(--r)", ing)}${fila("Utilidad", ing - cos, ing - cos, "var(--v)", ing)}</div>` : ""}
   <div class="card"><div class="fila"><b class="tit">Costo por km</b><b class="n18 v">${conDato.length ? "S/ " + conDato.at(-1)[1].toFixed(2) : "—"}</b></div>${conDato.length > 1 ? linea(conDato.map((x) => x[1]), 320, 90, "var(--v)", true) + `<div class="fila s">${conDato.map((x) => `<span>${x[0]}</span>`).join("")}</div>` : vacio("El gráfico aparece con dos meses de kilometraje.")}</div>
   <div class="card"><div class="fila"><div><b>Por km de trabajo</b><div class="s">${S(cos)} ÷ ${N(kt)} km</div></div><b class="n18 v">${kt ? "S/ " + (cos / kt).toFixed(2) : "—"}</b></div>${cuota && titular() ? `<div class="fila" style="border-top:1px solid var(--b);margin-top:10px;padding-top:10px"><div><b>Cuota del carro (deuda, aparte)</b><div class="x r">${cuota.falta > 0 ? "Pendiente este mes" : "Pagada este mes"}</div></div><b class="n15 m">${S(cuota.monto)}</b></div>` : ""}</div>
@@ -287,7 +288,7 @@ function pintar() {
   const cab = { inicio: `<div><h1>Bustillos Family Finance</h1><p>Panel financiero · ${fecha(D.hoy, { weekday: "short", day: "numeric", month: "short" })}</p></div><span onclick="abrir('avisos')" style="position:relative">${ico("campana", 24)}${proximas().length || D.pendientes.length ? '<span class="punto" style="background:var(--r);position:absolute;top:0;right:0"></span>' : ""}</span>`,
     movimientos: `<h1>Movimientos</h1><span onclick="periodo={'Turno actual':'Semana',Semana:'Todo',Todo:'Turno actual'}[periodo];pintar()">${periodo} ▾</span>`,
     pagos: `<h1>Pagos</h1><span>${fecha(D.hoy, { month: "short", year: "numeric" })}</span>`,
-    informes: `<h1>Informes</h1><span>${sub === "Resumen" ? "últimos 7 turnos" : "1 – " + corta(D.hoy)}</span>` };
+    informes: `<h1>Informes</h1><span>${sub === "Reportes" ? "" : sub === "Resumen" ? "últimos 7 turnos" : "1 – " + corta(D.hoy)}</span>` };
   if (titular()) cab.salud = `<h1>Salud</h1><span>${fecha(D.hoy, { month: "short", year: "numeric" })}</span>`;
   const conBarra = tab === "inicio" || tab === "movimientos";
   document.body.classList.toggle("con-acc", conBarra);
