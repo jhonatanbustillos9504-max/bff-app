@@ -1,9 +1,10 @@
 // ---------- INICIO ----------
+const paraPagar = () => Math.max(0, disponible()) + Math.max(0, delHogar());
 function tarjetaObligaciones() {
   const p = proximas(), total = suma(p, (x) => x.falta), otras = obligaciones().filter((f) => f.falta > 0 && !p.includes(f) && f.frecuencia !== "unico");
   return `<div class="card alto" onclick="ir('pagos')"><div class="fila"><span class="tit">${ico("cal")} Obligaciones próximas</span><b class="n18">${S(total)}</b></div>
   ${(p.length ? p : otras).slice(0, 4).map((f) => `<div class="fila" style="margin-top:11px"><span style="flex:1"><span class="punto" style="background:var(--${f.color});margin-right:8px"></span><b>${esc(f.nombre)}</b></span><span class="chip c-${f.color === "r" ? "rojo" : f.color === "n" ? "nar" : "azul"}">${f.texto}</span><b style="min-width:72px" class="der">${S(f.falta)}</b></div>`).join("") || vacio("Nada pendiente ✓")}
-  ${titular() && p.length ? `<div class="fila" style="border-top:1px solid var(--b);margin-top:12px;padding-top:11px"><span class="s">Para cubrirlos</span><b class="n15 ${total > disponible() ? "r" : "v"}">${total > disponible() ? "Faltan " + S(total - disponible()) : "Alcanza ✓"}</b></div>` : ""}</div>`;
+  ${titular() && p.length ? `<div class="fila" style="border-top:1px solid var(--b);margin-top:12px;padding-top:11px"><span class="s">Para cubrirlos (con el fondo)</span><b class="n15 ${total > paraPagar() ? "r" : "v"}">${total > paraPagar() ? "Faltan " + S(total - paraPagar()) : "Alcanza ✓"}</b></div>` : ""}</div>`;
 }
 // semana de la casa: días trabajados que quedan (jue–mié, con un día de descanso)
 function casaHoy() {
@@ -43,10 +44,31 @@ function tarjetaReal() {
 const tarjetaOrden = () => `<div class="card"><b class="tit">Si no alcanza, se paga en este orden</b>${["Comida, agua e internet", "Cuota del carro", "Colegio", "Préstamos y tarjeta"].map((n, i) => filaM(`${i + 1}. ${n}`, "")).join("")}${titular() ? '<div class="s" style="margin-top:7px">El GLP sale antes que todo: sin él no hay ingresos.</div>' : ""}</div>`;
 
 // ---------- SALUD (solo titular) ----------
+function tarjetaSeguro() {
+  const casa = Number(D.semana_casa?.falta || 0), glp = CARRO_DIA[0][1], libre = disponible() - casa - glp;
+  return `<div class="card alto"><div class="s">Dinero seguro para gastar</div><div class="n34 ${libre > 0 ? "v" : "r"}">${S(Math.max(0, libre))}</div>
+    ${filaM("Tienes disponible", S(disponible()))}${filaM("Falta de la casa esta semana", "− " + S(casa), "s")}${filaM("GLP de hoy", "− " + S(glp), "s")}
+    ${libre < 0 ? `<div class="s r" style="margin-top:7px">Te faltan ${S(-libre)} para cubrir eso.</div>` : ""}</div>`;
+}
+function tarjetaAlertas(vencido, prox) {
+  const w = D.semana_casa, casa = casaHoy(), al = [];
+  D.cuentas.filter((c) => c.dueno === "titular" && Number(c.saldo) < 0).forEach((c) => al.push(["r", `${esc(c.nombre)} en negativo: ${S(c.saldo)}`, "Revisa si falta anotar un ingreso o una transferencia."]));
+  if (w?.falta > 0) al.push([Number(w.arrastre) > 0 ? "r" : "n", `Faltan ${S(w.falta)} de la casa`, `Haz ${S(casa.monto)} por día para la casa (${casa.dias} día${casa.dias > 1 ? "s" : ""}).`]);
+  if (vencido > 0) al.push(["r", `Pagos vencidos: ${S(vencido)}`, "Acuerda con Joselyn cuál se paga primero."]);
+  if (prox > paraPagar()) al.push(["n", `En 7 días faltan ${S(prox - paraPagar())}`, "Pide fecha o cuotas antes del vencimiento."]);
+  return `<div class="card"><b class="tit">Alertas</b>${al.map(([c, t, a]) => `<div style="margin-top:11px"><div><span class="punto" style="background:var(--${c});margin-right:8px"></span><b>${t}</b></div><div class="s" style="margin-top:3px">${a}</div></div>`).join("") || vacio("Sin alertas ✓")}</div>`;
+}
+function tarjetaPlan() {
+  const acordada = (g) => D.fijos.some((f) => f.grupo === g && Number(f.cuotas_total) > 0);
+  const pasos = [["Cumplir la semana de la casa", D.semana_casa && D.semana_casa.falta <= 0 && Number(D.semana_casa.entregado) > 0],
+    ["Acordar las cuotas del carro y el colegio", acordada("carro") && acordada("colegio")],
+    ["Guardar una semana de reserva", saldo("ahorro_comun") >= Number(D.config.meta_semanal || 1000)]];
+  return `<div class="card"><b class="tit">Plan de 3 pasos</b>${pasos.map(([t, ok], i) => `<div class="fila" style="margin-top:11px"><span>${i + 1}. ${t}</span><b class="${ok ? "v" : "s"}">${ok ? "Listo ✓" : "Pendiente"}</b></div>`).join("")}</div>`;
+}
 function salud() {
   const hay = D.movimientos.length > 0, obl = obligaciones(), w = D.semana_casa;
   const vencido = suma(obl.filter((f) => f.color === "r"), (f) => Number(f.vencido) || f.falta);
-  const prox = suma(proximas(), (x) => x.falta), disp = Math.max(0, disponible());
+  const prox = suma(proximas(), (x) => x.falta), disp = paraPagar();
   const ahorro = saldo("ahorro_comun"), semanas = ahorro / Number(D.config.meta_semanal || 1000);
   const gris = ["--s", "Sin datos"];
   const ind = [
@@ -61,6 +83,7 @@ function salud() {
   const ant = mas(inicioMes(), -1);
   return `<div class="card alto"><div style="display:flex;gap:14px;align-items:center"><span style="width:52px;height:52px;border-radius:50%;background:var(${color});flex:none"></span><div><div class="s">Salud financiera</div><div class="n28">${estado}</div></div></div>
     ${ind.map(([n, [c, t]]) => `<div class="fila" style="margin-top:12px"><span><span class="punto" style="background:var(${c});margin-right:8px"></span>${n}</span><b>${t}</b></div>`).join("")}</div>
+  ${tarjetaSeguro()}${tarjetaAlertas(vencido, prox)}${tarjetaPlan()}
   <div class="card"><b class="tit">Plan de deudas</b>${deudas.map((f) => `<div style="margin-top:11px"><div class="fila"><b>${esc(f.nombre)}</b><b>${S(f.monto)}</b></div><div class="fila s"><span>Deuda total: ${Number(f.deuda_total) > 0 ? S(f.deuda_total) : "por anotar"}</span><span>${f.cuotas_total ? `cuota ${Number(f.cuotas_pagadas || 0)} de ${f.cuotas_total}` : "sin cuotas fijadas"}</span></div>${f.cuotas_total ? via(pct(f.cuotas_pagadas || 0, f.cuotas_total)) : ""}</div>`).join("") || vacio("Aún no hay deudas anotadas")}
     <button style="margin-top:12px" onclick="ir('pagos')">Ver pagos</button></div>
   <div class="card"><b class="tit">Pagado a deudas y colegio</b>${filaM("Este mes", S(pagado(inicioMes(), "9999")))}${filaM("Mes anterior", S(pagado(ant.slice(0, 8) + "01", ant)), "s")}</div>
@@ -140,7 +163,7 @@ function movimientos() {
 
 // ---------- PAGOS ----------
 function pagos() {
-  const obl = obligaciones(), p = proximas(), total = suma(p, (x) => x.falta), disp = titular() ? disponible() : delHogar();
+  const obl = obligaciones(), p = proximas(), total = suma(p, (x) => x.falta), disp = titular() ? paraPagar() : delHogar();
   const primero = inicioMes(), largo = new Date(Date.UTC(+D.hoy.slice(0, 4), +D.hoy.slice(5, 7), 0)).getUTCDate();
   const semana = Array.from({ length: largo }, (_, i) => mas(primero, i)), huecos = "<div></div>".repeat((dia(primero).getUTCDay() + 6) % 7);
   const orden = (f) => ["casa", "carro", "colegio", "prestamo", "suscripcion"].indexOf(f.grupo);
